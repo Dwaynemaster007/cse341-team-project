@@ -16,4 +16,6 @@
 
 @import 'layout/all-layouts.css' layer(layout);
 
-@import 'utilities/bookings.css' layer(utilities);@import 'utilities/auth.css' layer(utilities);
+@import 'utilities/bookings.css' layer(utilities);
+@import 'utilities/auth.css' layer(utilities);
+@import 'utilities/users-admin.css' layer(utilities);
