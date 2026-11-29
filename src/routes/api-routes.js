@@ -6,11 +6,17 @@ import {
     getStationById,
 } from '../controllers/stations.js';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
-import { getAllBookings as bookingsApi } from '../controllers/bookings.js';
+import {
+  getAllBookings as bookingsApi,
+  updateBooking,
+  deleteBooking,
+  listBookingSchedules
+ } from '../controllers/bookings.js';
 import {
   getAllTicketClasses,
   getTicketClassesForDay,
 } from '../controllers/ticket-classes.js';
+import { requireApiLogin } from '../middleware/auth.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -226,7 +232,11 @@ router.get('/api/trips/:id', getTripById);
  * @openapi
  * /api/bookings:
  *   get:
- *     summary: Get all bookings
+ *     summary: List bookings visible to the signed-in user
+ *     description: >
+ *       Requires an authenticated session. Admins receive all bookings.
+ *       Other users receive only bookings where a passenger's email matches
+ *       their account email. If no bookings are visible, the response is an empty array.
  *     tags:
  *       - Bookings
  *     responses:
@@ -250,6 +260,14 @@ router.get('/api/trips/:id', getTripById);
  *                     lastName: Testy
  *                     email: test@example.com
  *                     phone: "4799999999"
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
  *       500:
  *         description: Failed to retrieve bookings
  *         content:
@@ -259,7 +277,11 @@ router.get('/api/trips/:id', getTripById);
  *             example:
  *               message: Failed to fetch bookings
  */
-router.get('/api/bookings', bookingsApi);
+router.get('/api/bookings', requireApiLogin, bookingsApi);
+router.get('/api/bookings/schedules', requireApiLogin, listBookingSchedules);
+
+router.put('/api/bookings/:id', requireApiLogin, updateBooking);
+router.delete('/api/bookings/:id', requireApiLogin, deleteBooking);
 
 // ===== FS4: Ticket Classes API =====
 

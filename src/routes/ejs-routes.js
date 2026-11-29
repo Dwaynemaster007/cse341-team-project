@@ -18,7 +18,7 @@ import {
   logout,
   adminDashboardPage
 } from '../controllers/auth.js';
-import { requirePageRole } from '../middleware/auth.js';
+import { requirePageRole, requirePageLogin } from '../middleware/auth.js';
 
 /**
  * Routes that render EJS pages.
@@ -43,7 +43,7 @@ router.get('/trips/:tripId', tripDetailsPage);
 router.get('/trips/booking/:scheduleId', bookingPage);
 router.post('/trips/book', processBookingRequest);
 router.get('/trips/confirmation/:confirmationId', confirmationPage);
-router.get('/bookings-admin', bookingsAdminPage);
+router.get('/bookings-admin', requirePageLogin, bookingsAdminPage);
 
 // ===== FS4: Ticket Classes pages =====
 
