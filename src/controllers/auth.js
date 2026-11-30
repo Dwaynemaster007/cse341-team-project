@@ -1,3 +1,4 @@
+
 import { createUser, findUserByEmail, verifyPassword } from '../models/users.js';
 
 const DUPLICATE_KEY_ERROR = 11000;
@@ -9,18 +10,10 @@ const trimmed = (value) => {
     return typeof value === 'string' ? value.trim() : '';
 };
 
-/**
- * Re-renders a form with an error message, keeping what the user typed
- * (never the password) so they do not have to start over.
- */
 const renderForm = (res, view, title, status, errors, values = {}) => {
     return res.status(status).render(view, { title, errors, values });
 };
 
-/**
- * Session regeneration gives the signed-in user a brand-new session id,
- * which prevents session fixation attacks.
- */
 const regenerateSession = (req) => {
     return new Promise((resolve, reject) => {
         req.session.regenerate((error) => {
@@ -43,21 +36,33 @@ const destroySession = (req) => {
     });
 };
 
-const validateRegistration = ({ displayName, username, email, password, confirmPassword }) => {
+const validateRegistration = ({
+    displayName,
+    username,
+    email,
+    password,
+    confirmPassword
+}) => {
     const errors = [];
 
     if (!displayName || !username || !email || !password) {
         errors.push('Display name, username, email, and password are required.');
     }
+
     if (username && !USERNAME_PATTERN.test(username)) {
-        errors.push('Username must be 3-30 characters: lowercase letters, numbers, dots, dashes, or underscores.');
+        errors.push(
+            'Username must be 3-30 characters: lowercase letters, numbers, dots, dashes, or underscores.'
+        );
     }
+
     if (email && !EMAIL_PATTERN.test(email)) {
         errors.push('Enter a valid email address.');
     }
+
     if (password && password.length < MIN_PASSWORD_LENGTH) {
         errors.push(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
     }
+
     if (password !== confirmPassword) {
         errors.push('Passwords do not match.');
     }
@@ -70,6 +75,7 @@ const registerPage = (req, res) => {
     if (req.user) {
         return res.redirect('/');
     }
+
     return renderForm(res, 'auth/register', 'Create an Account', 200, []);
 };
 
@@ -80,13 +86,30 @@ const register = async (req, res, next) => {
         username: trimmed(req.body?.username).toLowerCase(),
         email: trimmed(req.body?.email).toLowerCase()
     };
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : '';
 
-    const errors = validateRegistration({ ...values, password, confirmPassword });
+    const password = typeof req.body?.password === 'string'
+        ? req.body.password
+        : '';
+
+    const confirmPassword = typeof req.body?.confirmPassword === 'string'
+        ? req.body.confirmPassword
+        : '';
+
+    const errors = validateRegistration({
+        ...values,
+        password,
+        confirmPassword
+    });
 
     if (errors.length > 0) {
-        return renderForm(res, 'auth/register', 'Create an Account', 400, errors, values);
+        return renderForm(
+            res,
+            'auth/register',
+            'Create an Account',
+            400,
+            errors,
+            values
+        );
     }
 
     try {
@@ -94,13 +117,27 @@ const register = async (req, res, next) => {
         return res.redirect('/login?registered=1');
     } catch (error) {
         if (error.code === DUPLICATE_KEY_ERROR) {
-            return renderForm(res, 'auth/register', 'Create an Account', 409,
-                ['An account with that username or email already exists.'], values);
+            return renderForm(
+                res,
+                'auth/register',
+                'Create an Account',
+                409,
+                ['An account with that username or email already exists.'],
+                values
+            );
         }
+
         if (error.name === 'ValidationError') {
-            return renderForm(res, 'auth/register', 'Create an Account', 400,
-                ['Please check your details and try again.'], values);
+            return renderForm(
+                res,
+                'auth/register',
+                'Create an Account',
+                400,
+                ['Please check your details and try again.'],
+                values
+            );
         }
+
         return next(error);
     }
 };
@@ -110,26 +147,45 @@ const loginPage = (req, res) => {
     if (req.user) {
         return res.redirect('/');
     }
+
     return renderForm(res, 'auth/login', 'Sign In', 200, []);
 };
 
 // POST /login
 const login = async (req, res, next) => {
     const email = trimmed(req.body?.email).toLowerCase();
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+
+    const password = typeof req.body?.password === 'string'
+        ? req.body.password
+        : '';
 
     if (!email || !password) {
-        return renderForm(res, 'auth/login', 'Sign In', 400, ['Email and password are required.'], { email });
+        return renderForm(
+            res,
+            'auth/login',
+            'Sign In',
+            400,
+            ['Email and password are required.'],
+            { email }
+        );
     }
 
     try {
         const user = await findUserByEmail(email);
-        const passwordMatches = user ? await verifyPassword(password, user.passwordHash) : false;
 
-        // The same message for an unknown email and a wrong password, so the form
-        // does not reveal which emails have accounts.
+        const passwordMatches = user
+            ? await verifyPassword(password, user.passwordHash)
+            : false;
+
         if (!user || !passwordMatches) {
-            return renderForm(res, 'auth/login', 'Sign In', 401, ['Invalid email or password.'], { email });
+            return renderForm(
+                res,
+                'auth/login',
+                'Sign In',
+                401,
+                ['Invalid email or password.'],
+                { email }
+            );
         }
 
         await regenerateSession(req);
@@ -142,7 +198,9 @@ const login = async (req, res, next) => {
             role: user.role.name
         };
 
-        return res.redirect(user.role.name === 'admin' ? '/admin' : '/');
+        return res.redirect(
+            user.role.name === 'admin' ? '/admin' : '/dashboard'
+        );
     } catch (error) {
         return next(error);
     }
@@ -159,9 +217,26 @@ const logout = async (req, res, next) => {
     }
 };
 
-// GET /admin (admin role required)
+// GET /admin
 const adminDashboardPage = (req, res) => {
-    return res.render('admin/dashboard', { title: 'Admin Dashboard' });
+    return res.render('admin/dashboard', {
+        title: 'Admin Dashboard'
+    });
 };
 
-export { registerPage, register, loginPage, login, logout, adminDashboardPage };
+// GET /dashboard
+const userDashboardPage = (req, res) => {
+    return res.render('dashboard', {
+        title: 'My Dashboard'
+    });
+};
+
+export {
+    registerPage,
+    register,
+    loginPage,
+    login,
+    logout,
+    adminDashboardPage,
+    userDashboardPage
+};

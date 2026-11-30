@@ -71,7 +71,7 @@ describe('Login and logout', () => {
 
     const loginResponse = await login(agent);
     expect(loginResponse.status).toBe(302);
-    expect(loginResponse.headers.location).toBe('/');
+    expect(loginResponse.headers.location).toBe('/dashboard');
 
     // The header shows a sign-out button (and no login link) while signed in.
     const homePage = await agent.get('/');

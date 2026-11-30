@@ -11,6 +11,8 @@ import {
   getAllTicketClasses,
   getTicketClassesForDay,
 } from '../controllers/ticket-classes.js';
+import { getMyBookings } from '../controllers/bookings.js';
+import { requireApiLogin } from '../middleware/auth.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -221,6 +223,8 @@ router.get('/api/trips/:id', getTripById);
 // ===== FS2: Schedules API =====
 
 // ===== FS3: Bookings API =====
+// ===== FS2: User Dashboard API =====
+router.get('/api/my-bookings', requireApiLogin, getMyBookings);
 
 /**
  * @openapi

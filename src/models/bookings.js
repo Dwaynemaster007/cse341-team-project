@@ -12,3 +12,6 @@ export async function createBooking(data) {
   return booking.create(data);
 }
 
+export async function getBookingsByPassengerEmail(email) {
+  return booking.find({ 'passengers.email': email }).lean();
+}
