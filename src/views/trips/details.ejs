@@ -96,50 +96,57 @@
 
             <div class="route-operating">
                 <h2>Operating Schedule</h2>
-                <div class="months-grid">
-                    <% details.operatingMonths.forEach(function(month) { %>
-                        <span class="month-badge">
-                            <%= month %>
-                        </span>
-                        <% }); %>
-                </div>
-            </div>
-
-            <% if (details.schedules && details.schedules.length> 0) { %>
-                <div class="route-schedules">
-                    <h2>Available Schedules</h2>
-                    <div class="schedules-grid">
-                        <% details.schedules.forEach(function(schedule) { %>
-                            <div class="schedule-card">
-                                <div class="schedule-times">
-                                    <div class="time-block">
-                                        <span class="time-label">Departs</span>
-                                        <span class="time-value">
-                                            <%= schedule.departureTime %>
-                                        </span>
-                                    </div>
-                                    <span class="time-arrow">→</span>
-                                    <div class="time-block">
-                                        <span class="time-label">Arrives</span>
-                                        <span class="time-value">
-                                            <%= schedule.arrivalTime %>
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="schedule-days">
-                                    <% schedule.daysOfWeek.forEach(function(day) { %>
-                                        <span class="day-badge">
-                                            <%= day.substring(0, 3) %>
-                                        </span>
-                                        <% }); %>
-                                </div>
-                                <a href="/trips/booking/<%= schedule.id %>" class="book-btn">Book Now</a>
-                            </div>
+                <% const monthNames=['January', 'February' , 'March' , 'April' , 'May' , 'June' , 'July' , 'August'
+                    , 'September' , 'October' , 'November' , 'December' ]; %>
+                    <div class="months-grid">
+                        <% details.operatingMonths.forEach(function(month) { %>
+                            <span class="month-badge">
+                                <%= monthNames[month - 1] %>
+                            </span>
                             <% }); %>
                     </div>
+            </div>
+
+            <div class="route-schedules" id="route-schedules" data-trip-id="<%= details.id %>">
+                <h2>Available Schedules</h2>
+
+                <div class="schedules-filter">
+                    <label for="month-filter">Month:</label>
+                    <select id="month-filter">
+                        <option value="">All months</option>
+                        <% details.operatingMonths.forEach(function(month) { %>
+                            <option value="<%= month %>">
+                                <%= monthNames[month - 1] %>
+                            </option>
+                            <% }); %>
+                    </select>
                 </div>
-                <% } %>
+
+                <div id="schedules-loading">Loading schedules...</div>
+                <div id="schedules-error" hidden></div>
+                <div id="schedules-empty" hidden>No schedules available for this month.</div>
+
+                <div class="schedules-grid" id="schedules-list"></div>
+
+                <template id="schedule-card-template">
+                    <div class="schedule-card">
+                        <div class="schedule-times">
+                            <div class="time-block">
+                                <span class="time-label">Departs</span>
+                                <span class="time-value" data-field="departure"></span>
+                            </div>
+                            <span class="time-arrow">→</span>
+                            <div class="time-block">
+                                <span class="time-label">Arrives</span>
+                                <span class="time-value" data-field="arrival"></span>
+                            </div>
+                        </div>
+                        <div class="schedule-days" data-field="days"></div>
+                        <a class="book-btn" data-field="book-link">Book Now</a>
+                    </div>
+                </template>
+            </div>
         </div>
     </article>
 
-    <%- include('../partials/footer') %>
+<%- include('../partials/footer') %>
