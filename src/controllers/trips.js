@@ -2,7 +2,6 @@ import {
     getTripById as findTripById,
     getAllTrips as findAllTrips
 } from '../models/trips.js';
-import { getDb } from '../db/connect.js';
 
 /**
  * API: GET /api/trips
@@ -62,12 +61,6 @@ const tripDetailsPage = async (req, res, next) => {
             notFound.status = 404;
             return next(notFound);
         }
-
-        // Schedules still use the MongoDB driver until FS2 moves them to the schedules API.
-        details.schedules = await getDb()
-            .collection('schedules')
-            .find({ tripId })
-            .toArray();
 
         return res.render('trips/details', {
             title: 'Trip Details',

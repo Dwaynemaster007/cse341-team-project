@@ -11,6 +11,10 @@ import {
   getAllTicketClasses,
   getTicketClassesForDay,
 } from '../controllers/ticket-classes.js';
+import {
+  getSchedulesForTrip,
+  getSchedulesForTripAndMonth,
+} from '../controllers/schedules.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -219,6 +223,103 @@ router.get('/api/trips', getAllTrips);
 router.get('/api/trips/:id', getTripById);
 
 // ===== FS2: Schedules API =====
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     Schedule:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: integer
+ *           example: 1
+ *         tripId:
+ *           type: string
+ *           example: alpine-panorama
+ *         departureTime:
+ *           type: string
+ *           example: "08:30"
+ *         arrivalTime:
+ *           type: string
+ *           example: "13:00"
+ *         daysOfWeek:
+ *           type: array
+ *           items:
+ *             type: string
+ *             enum:
+ *               - monday
+ *               - tuesday
+ *               - wednesday
+ *               - thursday
+ *               - friday
+ *               - saturday
+ *               - sunday
+ *           example: [monday, tuesday, wednesday, thursday, friday]
+ *         status:
+ *           type: boolean
+ *           example: true
+ */
+
+/**
+ * @openapi
+ * /api/trips/{id}/schedules:
+ *   get:
+ *     summary: Get the schedules for a trip, optionally filtered by month
+ *     tags:
+ *       - Schedules
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The custom trip id, such as alpine-panorama
+ *         schema:
+ *           type: string
+ *           example: alpine-panorama
+ *       - in: query
+ *         name: month
+ *         required: false
+ *         description: Month number (1-12). Returns schedules only if the trip operates in that month.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 12
+ *           example: 7
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully (the list can be empty)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Schedule'
+ *       400:
+ *         description: Invalid month
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Month must be a number between 1 and 12
+ *       404:
+ *         description: Trip not found
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Trip not found
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.get('/api/trips/:id/schedules', (req, res) => {
+  // Same route for both cases: the month arrives as a query string
+  if (req.query.month !== undefined) {
+    return getSchedulesForTripAndMonth(req, res);
+  }
+
+  return getSchedulesForTrip(req, res);
+});
 
 // ===== FS3: Bookings API =====
 
