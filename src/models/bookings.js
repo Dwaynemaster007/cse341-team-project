@@ -13,5 +13,10 @@ export async function createBooking(data) {
 }
 
 export async function getBookingsByPassengerEmail(email) {
-  return booking.find({ 'passengers.email': email }).lean();
+  const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const emailPattern = new RegExp(`^${escapedEmail}$`, 'i');
+
+  return booking.find({
+    'passengers.email': emailPattern
+  }).lean();
 }
