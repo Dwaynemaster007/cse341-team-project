@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,15 +7,19 @@
     <title><%= title %></title>
     <link rel="stylesheet" href="/css/main.css">
     <script src="/js/main.js"></script>
+
     <% if (NODE_ENV.includes('dev')) { %>
         <script>
             // Get the current hostname and port from the browser
             const host = window.location.hostname;
             const currentPort = window.location.port;
+
             // Calculate WebSocket port (current port + 1)
             const wsPort = currentPort ? (parseInt(currentPort) + 1) : 3001;
+
             // Create WebSocket connection using dynamic hostname and port
             const ws = new WebSocket(`ws://${host}:${wsPort}`);
+
             ws.onclose = () => {
                 setTimeout(() => location.reload(), 2000);
             };
@@ -25,8 +30,11 @@
     <header class="content-grid">
         <div class="content">
             <div class="logo">
-                <a href="/"><img src="/images/logo-with-text.png" alt="Kizuna Rail Logo"></a>
+                <a href="/">
+                    <img src="/images/logo-with-text.png" alt="Kizuna Rail Logo">
+                </a>
             </div>
+
             <nav>
                 <input id="mobile-menu-toggle" type="checkbox">
                 <label for="mobile-menu-toggle">
@@ -34,19 +42,26 @@
                     <span></span>
                     <span></span>
                 </label>
+
                 <ul>
                     <li><a href="/trips">Trips</a></li>
                     <li><a href="/trains">Trains</a></li>
                     <li><a href="/about">About</a></li>
                     <li><a href="/404">404</a></li>
                     <li><a href="/500">500</a></li>
+
                     <% if (locals.user) { %>
                         <% if (user.role === 'admin') { %>
-                            <li><a href="/admin">Admin</a></li>
+                            <li><a href="/admin">Dashboard</a></li>
+                        <% } else { %>
+                            <li><a href="/dashboard">Dashboard</a></li>
                         <% } %>
+
                         <li>
                             <form class="nav-signout" action="/logout" method="post">
-                                <button type="submit">Sign out (<%= user.displayName %>)</button>
+                                <button type="submit">
+                                    Sign out (<%= user.displayName %>)
+                                </button>
                             </form>
                         </li>
                     <% } else { %>
@@ -57,4 +72,5 @@
             </nav>
         </div>
     </header>
+
     <main class="content-grid">
