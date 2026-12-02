@@ -1,9 +1,16 @@
 document.addEventListener('DOMContentLoaded', () => {
     const tripsList = document.getElementById('trips-admin-list');
     const message = document.getElementById('trips-message');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
 
     // Read the stations, schedules, and bookings provided by the server.
     const referenceDataElement = document.getElementById('admin-reference-data');
+
+    if (!referenceDataElement) {
+        console.error('Admin reference data element was not found.');
+        return;
+    }
+
     const referenceData = JSON.parse(referenceDataElement.textContent);
 
     const { stations, schedules, bookedScheduleIds } = referenceData;
@@ -60,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const description = createElement(
             'p',
-            'Select existing schedules to assign to this trip. Existing assignments are not removed when unchecked.'
+            'Select schedules to assign to this trip. Unchecked schedules will be unassigned. Schedules with existing bookings cannot be changed.'
         );
 
         section.appendChild(description);
@@ -83,9 +90,18 @@ document.addEventListener('DOMContentLoaded', () => {
                 checkbox.disabled = true;
             }
 
-            // A booked schedule already assigned to this trip stays selected.
+            // A booked schedule already assigned to this trip must remain assigned.
             if (hasBookings && belongsToTrip) {
                 checkbox.disabled = true;
+
+                // Disabled checkboxes are excluded from FormData.
+                // Use a hidden input to preserve this schedule ID in the request.
+                const hiddenScheduleId = document.createElement('input');
+                hiddenScheduleId.type = 'hidden';
+                hiddenScheduleId.name = 'scheduleIds';
+                hiddenScheduleId.value = schedule.id;
+
+                label.appendChild(hiddenScheduleId);
             }
 
             const status = schedule.status ? 'Active' : 'Inactive';
@@ -209,7 +225,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 const response = await fetch(`/api/trips/${trip.id}`, {
                     method: 'PUT',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': csrfToken
                     },
                     body: JSON.stringify(tripData)
                 });
@@ -231,18 +248,41 @@ document.addEventListener('DOMContentLoaded', () => {
         return form;
     };
 
-    // Load all trips from the API.
+    // Load all trips from the API, including every paginated page.
     const loadTrips = async () => {
         try {
-            const response = await fetch('/api/trips');
+            const trips = [];
+            let page = 1;
+            let hasNextPage = true;
 
-            if (!response.ok) {
-                throw new Error('Failed to load trips');
+            while (hasNextPage) {
+                const response = await fetch(
+                    `/api/trips?page=${page}&limit=50`
+                );
+
+                if (!response.ok) {
+                    throw new Error('Failed to load trips');
+                }
+
+                const result = await response.json();
+
+                // Support the previous API response format.
+                if (Array.isArray(result)) {
+                    trips.push(...result);
+                    break;
+                }
+
+                // Support the new paginated API response format.
+                if (!Array.isArray(result.data) || !result.pagination) {
+                    throw new Error('Invalid trips API response');
+                }
+
+                trips.push(...result.data);
+                hasNextPage = result.pagination.hasNextPage;
+                page += 1;
             }
 
-            const trips = await response.json();
-
-            tripsList.innerHTML = '';
+            tripsList.replaceChildren();
 
             if (trips.length === 0) {
                 tripsList.textContent = 'No trips available.';
@@ -250,7 +290,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             trips.forEach((trip) => {
-                const tripCard = createElement('article', undefined, 'trip-admin-card');
+                const tripCard = createElement(
+                    'article',
+                    undefined,
+                    'trip-admin-card'
+                );
 
                 const title = createElement('h2', trip.name);
                 const description = createElement('p', trip.description);
@@ -263,7 +307,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 deleteButton.type = 'button';
 
                 editButton.addEventListener('click', () => {
-                    const existingForm = tripCard.querySelector('.trip-edit-form');
+                    const existingForm = tripCard.querySelector(
+                        '.trip-edit-form'
+                    );
 
                     if (existingForm) {
                         existingForm.remove();
@@ -283,13 +329,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     try {
                         const response = await fetch(`/api/trips/${trip.id}`, {
-                            method: 'DELETE'
+                            method: 'DELETE',
+                            headers: {
+                                'X-CSRF-Token': csrfToken
+                            }
                         });
 
                         const result = await response.json();
 
                         if (!response.ok) {
-                            throw new Error(result.message || 'Unable to delete trip');
+                            throw new Error(
+                                result.message || 'Unable to delete trip'
+                            );
                         }
 
                         showMessage('Trip deleted successfully.');

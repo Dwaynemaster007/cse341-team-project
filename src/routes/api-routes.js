@@ -171,6 +171,53 @@ router.get('/api/trains', trainsApi);
  *         imageUrl:
  *           type: string
  *           example: /images/routes/alpine-panorama.png
+ *
+ *     TripUpdate:
+ *       type: object
+ *       description: Fields that can be updated for an existing trip.
+ *       properties:
+ *         name:
+ *           type: string
+ *           example: Alpine Panorama Express
+ *         description:
+ *           type: string
+ *           example: Journey through the Japanese Alps with stunning mountain views.
+ *         region:
+ *           type: string
+ *           example: central
+ *         startStation:
+ *           type: string
+ *           example: nagoya
+ *         endStation:
+ *           type: string
+ *           example: toyama
+ *         duration:
+ *           type: string
+ *           example: 4.5 hours
+ *         distance:
+ *           type: number
+ *           example: 180
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *         bestSeason:
+ *           type: string
+ *           example: autumn
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *           example: [4, 5, 6, 7, 8, 9, 10, 11]
+ *         imageUrl:
+ *           type: string
+ *           example: /images/routes/alpine-panorama.png
+ *         scheduleIds:
+ *           type: array
+ *           description: Schedule IDs to associate with the trip.
+ *           items:
+ *             type: integer
+ *             example: 1
  */
 
 /**
@@ -249,7 +296,7 @@ router.get('/api/trips/:id', getTripById);
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/Trip'
+ *             $ref: '#/components/schemas/TripUpdate'
  *     responses:
  *       200:
  *         description: Trip updated successfully

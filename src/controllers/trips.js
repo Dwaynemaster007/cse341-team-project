@@ -43,9 +43,8 @@ const getTripById = async (req, res) => {
 
 /**
  * API: PUT /api/trips/:id
- * Updates a trip and optionally reassigns existing schedules.
+ * Updates a trip and optionally assigns or unassigns existing schedules.
  */
-
 const updateTrip = async (req, res) => {
     const { id } = req.params;
 
@@ -100,8 +99,9 @@ const updateTrip = async (req, res) => {
             });
         }
 
-        // Validate the selected schedules.
+        // Prepare schedule changes only when scheduleIds is provided.
         let normalizedScheduleIds = [];
+        let removedScheduleIds = [];
 
         if (scheduleIds !== undefined) {
             if (!Array.isArray(scheduleIds)) {
@@ -126,6 +126,34 @@ const updateTrip = async (req, res) => {
             const schedules = db.collection('schedules');
             const bookings = db.collection('bookings');
 
+            // Find all schedules currently assigned to this trip.
+            const currentAssignedSchedules = await schedules.find({
+                tripId: id
+            }).toArray();
+
+            // Find schedules that will be unassigned.
+            removedScheduleIds = currentAssignedSchedules
+                .filter(
+                    (schedule) => !normalizedScheduleIds.includes(schedule.id)
+                )
+                .map((schedule) => schedule.id);
+
+            // Prevent unassigning schedules that already have bookings.
+            if (removedScheduleIds.length > 0) {
+                const bookedSchedule = await bookings.findOne({
+                    scheduleId: {
+                        $in: removedScheduleIds.map(String)
+                    }
+                });
+
+                if (bookedSchedule) {
+                    return res.status(400).json({
+                        message: 'Schedules with existing bookings cannot be unassigned'
+                    });
+                }
+            }
+
+            // Verify that all selected schedules exist.
             const selectedSchedules = await schedules.find({
                 id: { $in: normalizedScheduleIds }
             }).toArray();
@@ -136,20 +164,24 @@ const updateTrip = async (req, res) => {
                 });
             }
 
-            for (const schedule of selectedSchedules) {
-                // Check whether the schedule belongs to another trip.
-                if (schedule.tripId && schedule.tripId !== id) {
+            // Prevent reassignment of schedules with existing bookings.
+            const schedulesToReassign = selectedSchedules.filter(
+                (schedule) => schedule.tripId && schedule.tripId !== id
+            );
 
-                    // Check whether the schedule already has bookings.
-                    const hasBookings = await bookings.findOne({
-                        scheduleId: String(schedule.id)
-                    });
-
-                    if (hasBookings) {
-                        return res.status(400).json({
-                            message: 'A schedule with existing bookings cannot be reassigned'
-                        });
+            if (schedulesToReassign.length > 0) {
+                const bookedSchedule = await bookings.findOne({
+                    scheduleId: {
+                        $in: schedulesToReassign.map(
+                            (schedule) => String(schedule.id)
+                        )
                     }
+                });
+
+                if (bookedSchedule) {
+                    return res.status(400).json({
+                        message: 'A schedule with existing bookings cannot be reassigned'
+                    });
                 }
             }
         }
@@ -182,14 +214,28 @@ const updateTrip = async (req, res) => {
             return res.status(404).json({ message: 'Trip not found' });
         }
 
-        // Reassign selected schedules to this trip.
-        if (scheduleIds !== undefined && normalizedScheduleIds.length > 0) {
+        // Apply schedule assignments and unassignments.
+        if (scheduleIds !== undefined) {
             const schedules = db.collection('schedules');
 
-            await schedules.updateMany(
-                { id: { $in: normalizedScheduleIds } },
-                { $set: { tripId: id } }
-            );
+            // Assign selected schedules to this trip.
+            if (normalizedScheduleIds.length > 0) {
+                await schedules.updateMany(
+                    { id: { $in: normalizedScheduleIds } },
+                    { $set: { tripId: id } }
+                );
+            }
+
+            // Remove the trip assignment from unchecked schedules.
+            if (removedScheduleIds.length > 0) {
+                await schedules.updateMany(
+                    {
+                        id: { $in: removedScheduleIds },
+                        tripId: id
+                    },
+                    { $unset: { tripId: '' } }
+                );
+            }
         }
 
         return res.status(200).json({
@@ -198,6 +244,16 @@ const updateTrip = async (req, res) => {
         });
     } catch (error) {
         console.error('PUT /api/trips/:id failed:', error.message);
+
+        if (
+            error.name === 'ValidationError' ||
+            error.name === 'CastError'
+        ) {
+            return res.status(400).json({
+                message: 'Invalid trip data',
+                errors: error.message
+            });
+        }
 
         return res.status(500).json({
             message: 'Internal server error'
@@ -224,25 +280,31 @@ const deleteTrip = async (req, res) => {
             });
         }
 
-        // Prevent deleting trips that still have schedules.
-        const schedule = await db.collection('schedules').findOne({
-            tripId: id
-        });
+        const schedules = await db.collection('schedules')
+            .find({ tripId: id })
+            .toArray();
 
-        if (schedule) {
-            return res.status(409).json({
-                message: 'Cannot delete a trip that has associated schedules'
+        // Check bookings through the associated schedule IDs.
+        const scheduleIds = schedules.map(
+            (schedule) => String(schedule.id)
+        );
+
+        if (scheduleIds.length > 0) {
+            const booking = await db.collection('bookings').findOne({
+                scheduleId: { $in: scheduleIds }
             });
+
+            if (booking) {
+                return res.status(409).json({
+                    message: 'Cannot delete a trip with associated bookings'
+                });
+            }
         }
 
-        // Additional protection against orphaned bookings.
-        const booking = await db.collection('bookings').findOne({
-            tripId: id
-        });
-
-        if (booking) {
+        // Prevent deleting trips that still have schedules.
+        if (schedules.length > 0) {
             return res.status(409).json({
-                message: 'Cannot delete a trip that has associated bookings'
+                message: 'Cannot delete a trip that has associated schedules'
             });
         }
 
