@@ -83,12 +83,31 @@ const router = Router();
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get all trains
+ *     summary: Get paginated trains
+ *     description: Returns trains in pages, with 10 results per page by default.
  *     tags:
  *       - Trains
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number to retrieve.
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of trains per page.
  *     responses:
  *       200:
- *         description: Trains returned successfully
+ *         description: Paginated trains returned successfully.
  *         content:
  *           application/json:
  *             schema:
@@ -98,6 +117,21 @@ const router = Router();
  *                   type: array
  *                   items:
  *                     type: object
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     currentPage:
+ *                       type: integer
+ *                       example: 1
+ *                     limit:
+ *                       type: integer
+ *                       example: 10
+ *                     totalItems:
+ *                       type: integer
+ *                       example: 24
+ *                     totalPages:
+ *                       type: integer
+ *                       example: 3
  *             example:
  *               trains:
  *                 - id: series-e353
@@ -107,6 +141,13 @@ const router = Router();
  *                   maxSpeedKmh: 130
  *                   capacity: 360
  *                   powerSource: Electric
+ *               pagination:
+ *                 currentPage: 1
+ *                 limit: 10
+ *                 totalItems: 24
+ *                 totalPages: 3
+ *       400:
+ *         description: Invalid pagination parameters.
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
