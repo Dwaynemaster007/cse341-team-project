@@ -345,9 +345,169 @@ const hookBookingsCatalog = async () => {
     }
 };
 
+const hookUsersAdmin = () => {
+    const root = document.querySelector('.users-admin');
+    const listEl = document.getElementById('users-list');
+    if (!root || !listEl) return;
+
+    const loadingEl = document.getElementById('users-loading');
+    const successEl = document.getElementById('users-success');
+    const errorEl = document.getElementById('users-error');
+    const emptyEl = document.getElementById('users-empty');
+    const tableWrap = document.getElementById('users-table-wrap');
+    const currentUserId = root.dataset.currentUserId;
+
+    const setMessage = (element, message) => {
+        element.textContent = message;
+        element.hidden = !message;
+    };
+
+    const readPayload = async (response) => {
+        try {
+            return await response.json();
+        } catch {
+            throw new Error('The server returned an invalid response.');
+        }
+    };
+
+    const makeInput = (type, name, value) => {
+        const input = document.createElement('input');
+        input.type = type;
+        input.name = name;
+        input.value = value;
+        input.required = true;
+        input.dataset.field = name;
+        if (name === 'displayName') input.maxLength = 60;
+        if (name === 'username') input.pattern = '[a-z0-9._-]{3,30}';
+        return input;
+    };
+
+    const renderUsers = (users) => {
+        const fragment = document.createDocumentFragment();
+        users.forEach((user) => {
+            const row = document.createElement('tr');
+            row.dataset.userId = user.id;
+
+            [
+                ['displayName', user.displayName, 'text'],
+                ['username', user.username, 'text'],
+                ['email', user.email, 'email']
+            ].forEach(([name, value, type]) => {
+                const cell = document.createElement('td');
+                cell.appendChild(makeInput(type, name, value));
+                row.appendChild(cell);
+            });
+
+            const roleCell = document.createElement('td');
+            const roleSelect = document.createElement('select');
+            roleSelect.name = 'role';
+            roleSelect.dataset.field = 'role';
+            ['customer', 'admin'].forEach((role) => {
+                const option = document.createElement('option');
+                option.value = role;
+                option.textContent = role;
+                option.selected = user.role === role;
+                if (user.id === currentUserId && role === 'customer') option.disabled = true;
+                roleSelect.appendChild(option);
+            });
+            roleCell.appendChild(roleSelect);
+            row.appendChild(roleCell);
+
+            const actionsCell = document.createElement('td');
+            actionsCell.className = 'users-admin__actions';
+            const saveButton = document.createElement('button');
+            saveButton.type = 'button';
+            saveButton.dataset.action = 'save';
+            saveButton.textContent = 'Save';
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.dataset.action = 'delete';
+            deleteButton.className = 'users-admin__delete';
+            deleteButton.textContent = 'Delete';
+            if (user.id === currentUserId) {
+                deleteButton.disabled = true;
+                deleteButton.title = 'You cannot delete your own administrator account.';
+            }
+            actionsCell.append(saveButton, deleteButton);
+            row.appendChild(actionsCell);
+            fragment.appendChild(row);
+        });
+        listEl.replaceChildren(fragment);
+        emptyEl.hidden = users.length > 0;
+        tableWrap.hidden = users.length === 0;
+    };
+
+    const loadUsers = async () => {
+        loadingEl.hidden = false;
+        tableWrap.hidden = true;
+        emptyEl.hidden = true;
+        setMessage(errorEl, '');
+        setMessage(successEl, '');
+
+        try {
+            const response = await fetch('/api/users');
+            const payload = await readPayload(response);
+            if (!response.ok) throw new Error(payload.message || 'Unable to load users.');
+            if (!Array.isArray(payload.users)) throw new Error('The server returned an invalid user list.');
+            renderUsers(payload.users);
+            return true;
+        } catch (error) {
+            setMessage(errorEl, error.message || 'Unable to load users. Please try again.');
+            return false;
+        } finally {
+            loadingEl.hidden = true;
+        }
+    };
+
+    listEl.addEventListener('click', async (event) => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+
+        const row = button.closest('tr');
+        if (button.dataset.action === 'save') {
+            const inputs = [...row.querySelectorAll('input')];
+            const invalidInput = inputs.find((input) => !input.reportValidity());
+            if (invalidInput) return;
+
+            const body = Object.fromEntries(
+                [...row.querySelectorAll('[data-field]')].map((field) => [field.dataset.field, field.value.trim()])
+            );
+            try {
+                const response = await fetch(`/api/users/${encodeURIComponent(row.dataset.userId)}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body)
+                });
+                const payload = await readPayload(response);
+                if (!response.ok) throw new Error(payload.message || 'Unable to update user.');
+                if (await loadUsers()) setMessage(successEl, 'User updated successfully.');
+            } catch (error) {
+                setMessage(errorEl, error.message || 'Unable to update user. Please try again.');
+            }
+            return;
+        }
+
+        if (button.dataset.action === 'delete' && window.confirm('Delete this user account? This cannot be undone.')) {
+            try {
+                const response = await fetch(`/api/users/${encodeURIComponent(row.dataset.userId)}`, {
+                    method: 'DELETE'
+                });
+                const payload = await readPayload(response);
+                if (!response.ok) throw new Error(payload.message || 'Unable to delete user.');
+                if (await loadUsers()) setMessage(successEl, 'User deleted successfully.');
+            } catch (error) {
+                setMessage(errorEl, error.message || 'Unable to delete user. Please try again.');
+            }
+        }
+    });
+
+    loadUsers();
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     hookTrainsCatalog();
     hookStationInfo();
     hookTripsCatalog();
     hookBookingsCatalog();
+    hookUsersAdmin();
 });
