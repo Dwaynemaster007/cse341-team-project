@@ -11,6 +11,7 @@ describe('GET /api/trains', () => {
     expect(response.headers['content-type']).toContain('application/json');
     expect(response.body).toHaveProperty('trains');
     expect(response.body.trains).toBeInstanceOf(Array);
+    expect(response.body).toHaveProperty('pagination');
   });
 
   test('returns the trains from the starter data', async () => {
@@ -47,5 +48,70 @@ describe('GET /api/trains', () => {
         })
       ])
     );
+  });
+
+  test('returns a maximum of 10 trains by default', async () => {
+    const extraTrains = Array.from({ length: 12 }, (_, index) => ({
+      id: `pagination-train-${index}`,
+      name: `Pagination Train ${String(index).padStart(2, '0')}`,
+      operator: 'Test Railway'
+    }));
+
+    await getDb().collection('trains').insertMany(extraTrains);
+
+    const response = await request(app).get('/api/trains');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(10);
+    expect(response.body.pagination).toEqual({
+      currentPage: 1,
+      limit: 10,
+      totalItems: 16,
+      totalPages: 2
+    });
+  });
+
+  test('returns the correct trains on the second page', async () => {
+    const extraTrains = Array.from({ length: 12 }, (_, index) => ({
+      id: `pagination-train-${index}`,
+      name: `Pagination Train ${String(index).padStart(2, '0')}`,
+      operator: 'Test Railway'
+    }));
+
+    await getDb().collection('trains').insertMany(extraTrains);
+
+    const response = await request(app).get('/api/trains?page=2');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(6);
+    expect(response.body.pagination.currentPage).toBe(2);
+    expect(response.body.pagination.totalPages).toBe(2);
+  });
+
+  test('respects a custom page limit', async () => {
+    const response = await request(app).get('/api/trains?limit=3');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(3);
+    expect(response.body.pagination).toEqual({
+      currentPage: 1,
+      limit: 3,
+      totalItems: 4,
+      totalPages: 2
+    });
+  });
+
+  test('rejects an invalid page number', async () => {
+    const response = await request(app).get('/api/trains?page=0');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('message');
+  });
+
+  test('rejects an invalid page limit', async () => {
+    const response = await request(app).get('/api/trains?limit=101');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('message');
   });
 });

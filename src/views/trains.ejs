@@ -12,6 +12,26 @@
     <div class="trains-state trains-error" id="trains-error" hidden></div>
 
     <div class="trains-grid" id="trains-list"></div>
+    <div class="trains-pagination" id="trains-pagination" hidden>
+        <p id="trains-page-info" aria-live="polite"></p>
+        <div class="trains-pagination-controls">
+            <button type="button" id="trains-previous" disabled>
+                Previous
+            </button>
+            <span id="trains-current-page"></span>
+            <button type="button" id="trains-next" disabled>
+                Next
+            </button>
+        </div>
+        <label for="trains-page-size">
+            Trains per page:
+        </label>
+        <select id="trains-page-size">
+            <option value="10" selected>10</option>
+            <option value="5">5</option>
+            <option value="20">20</option>
+        </select>
+    </div>
 
     <template id="train-card-template">
         <article class="train-card">
