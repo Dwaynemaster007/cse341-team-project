@@ -1,15 +1,24 @@
 
 import { Router } from 'express';
 import { trainsApi } from './trains.js';
+
 import {
     getAllStations,
     getStationById,
 } from '../controllers/stations.js';
-import { getAllTrips, getTripById } from '../controllers/trips.js';
-import { getAllBookings as bookingsApi } from '../controllers/bookings.js';
+
 import {
-  getAllTicketClasses,
-  getTicketClassesForDay,
+    getAllTrips,
+    getTripById,
+    updateTrip,
+    deleteTrip
+} from '../controllers/trips.js';
+
+import { getAllBookings as bookingsApi } from '../controllers/bookings.js';
+
+import {
+    getAllTicketClasses,
+    getTicketClassesForDay,
 } from '../controllers/ticket-classes.js';
 import { requireApiRole } from '../middleware/auth.js';
 import {
@@ -18,6 +27,8 @@ import {
   updateUser,
   deleteUser
 } from '../controllers/users.js';
+
+import { requireApiRole } from '../middleware/auth.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -167,6 +178,53 @@ router.get('/api/trains', trainsApi);
  *         imageUrl:
  *           type: string
  *           example: /images/routes/alpine-panorama.png
+ *
+ *     TripUpdate:
+ *       type: object
+ *       description: Fields that can be updated for an existing trip.
+ *       properties:
+ *         name:
+ *           type: string
+ *           example: Alpine Panorama Express
+ *         description:
+ *           type: string
+ *           example: Journey through the Japanese Alps with stunning mountain views.
+ *         region:
+ *           type: string
+ *           example: central
+ *         startStation:
+ *           type: string
+ *           example: nagoya
+ *         endStation:
+ *           type: string
+ *           example: toyama
+ *         duration:
+ *           type: string
+ *           example: 4.5 hours
+ *         distance:
+ *           type: number
+ *           example: 180
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *         bestSeason:
+ *           type: string
+ *           example: autumn
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *           example: [4, 5, 6, 7, 8, 9, 10, 11]
+ *         imageUrl:
+ *           type: string
+ *           example: /images/routes/alpine-panorama.png
+ *         scheduleIds:
+ *           type: array
+ *           description: Schedule IDs to associate with the trip.
+ *           items:
+ *             type: integer
+ *             example: 1
  */
 
 /**
@@ -224,6 +282,74 @@ router.get('/api/trips', getAllTrips);
  *         $ref: '#/components/responses/ServerError'
  */
 router.get('/api/trips/:id', getTripById);
+
+/**
+ * @openapi
+ * /api/trips/{id}:
+ *   put:
+ *     summary: Update a trip
+ *     tags:
+ *       - Trips
+ *     security:
+ *       - sessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/TripUpdate'
+ *     responses:
+ *       200:
+ *         description: Trip updated successfully
+ *       400:
+ *         description: Invalid trip data or schedule selection
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin role required
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.put('/api/trips/:id', requireApiRole('admin'), updateTrip);
+
+/**
+ * @openapi
+ * /api/trips/{id}:
+ *   delete:
+ *     summary: Delete a trip
+ *     tags:
+ *       - Trips
+ *     security:
+ *       - sessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Trip deleted successfully
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin role required
+ *       404:
+ *         description: Trip not found
+ *       409:
+ *         description: Trip has associated schedules or bookings
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
 
 // ===== FS2: Schedules API =====
 

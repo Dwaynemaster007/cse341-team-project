@@ -3,11 +3,17 @@
     <h1>Welcome to the Admin Dashboard</h1>
     <p>Signed in as <strong><%= user.displayName %></strong> (<%= user.email %>).</p>
 
+    <%# FS3, FS4 and FS5 add links to their admin pages in this list. %>
+    <ul class="admin-links">
+        <li>
+            <a href="/admin/trips">Manage Trips</a>
+        </li>
     <ul class="admin-links">
         <li><a href="/users-admin">Manage users</a></li>
     </ul>
 
     <form method="POST" action="/logout">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <button type="submit">Sign out</button>
     </form>
 </section>

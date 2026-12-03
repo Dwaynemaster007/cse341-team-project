@@ -8,6 +8,7 @@ import { loadSessionUser } from './src/middleware/auth.js';
 import routes from './src/routes/router.js';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './src/swagger.js';
+import csrfProtection from './src/middleware/csrf.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -54,6 +55,8 @@ app.use(session({
         maxAge: 60 * 60 * 1000 // 1 hour of inactivity
     }
 }));
+
+app.use(csrfProtection);
 
 // Make the signed-in user available as req.user and in every EJS template.
 app.use(loadSessionUser);
