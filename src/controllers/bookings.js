@@ -7,7 +7,8 @@ import {
     createBooking,
     getBookingsByPassengerEmail,
     updateBookingById,
-    deleteBookingById
+    deleteBookingById,
+    passengerEmailPattern
 } from "../models/bookings.js";
 import { getTicketClassesForDay } from '../models/ticket-classes.js';
 import { getTripById as findTripById } from '../models/trips.js';
@@ -54,12 +55,11 @@ export async function updateBooking(req, res) {
             return res.status(404).json({ message: 'Booking not found' });
         }
 
-        const isPassenger = existingBooking.passengers.some(
-            (passenger) => passenger.email === req.user.email
-        );
-
-        if (req.user.role !== 'admin' && !isPassenger) {
-            return res.status(403).json({ message: 'Forbidden' });
+        if (req.user.role !== 'admin') {
+            const emailPattern = passengerEmailPattern(req.user.email);
+            if (!existingBooking.passengers.some(({ email }) => emailPattern.test(email))) {
+                return res.status(403).json({ message: 'Forbidden' });
+            }
         }
 
         const tripId = trimmed(req.body?.tripId ?? existingBooking.tripId);
