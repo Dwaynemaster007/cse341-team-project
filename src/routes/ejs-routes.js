@@ -18,7 +18,8 @@ import {
   logout,
   adminDashboardPage
 } from '../controllers/auth.js';
-import { requirePageRole } from '../middleware/auth.js';
+import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
+import { usersAdminPage } from '../controllers/users.js';
 
 /**
  * Routes that render EJS pages.
@@ -59,5 +60,6 @@ router.post('/logout', logout);
 // ===== Admin pages (admin role required) =====
 router.get('/admin', requirePageRole('admin'), adminDashboardPage);
 router.get('/admin/trips', requirePageRole('admin'), tripsAdminPage);
+router.get('/users-admin', requirePageLogin, requirePageRole('admin'), usersAdminPage);
 
 export default router;
