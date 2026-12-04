@@ -83,8 +83,8 @@ const router = Router();
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get paginated trains
- *     description: Returns trains in pages, with 10 results per page by default.
+ *     summary: Get, search, filter, and sort paginated trains
+ *     description: Returns trains in pages, with optional search, filtering, and sorting.
  *     tags:
  *       - Trains
  *     parameters:
@@ -105,9 +105,57 @@ const router = Router();
  *           maximum: 100
  *           default: 10
  *         description: Number of trains per page.
+ *       - in: query
+ *         name: q
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Search train names and operators (case-insensitive).
+ *       - in: query
+ *         name: type
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - Limited Express
+ *             - Diesel Limited Express
+ *             - Steam Excursion
+ *         description: Filter trains by train type.
+ *       - in: query
+ *         name: powerSource
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - Electric
+ *             - Diesel
+ *             - Steam
+ *         description: Filter trains by power source.
+ *       - in: query
+ *         name: sortBy
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - name
+ *             - maxSpeedKmh
+ *             - capacity
+ *           default: name
+ *         description: Field used to sort the results.
+ *       - in: query
+ *         name: sortOrder
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - asc
+ *             - desc
+ *           default: asc
+ *         description: Sort direction (ascending or descending).
  *     responses:
  *       200:
- *         description: Paginated trains returned successfully.
+ *         description: Filtered and paginated trains returned successfully.
  *         content:
  *           application/json:
  *             schema:
@@ -122,16 +170,12 @@ const router = Router();
  *                   properties:
  *                     currentPage:
  *                       type: integer
- *                       example: 1
  *                     limit:
  *                       type: integer
- *                       example: 10
  *                     totalItems:
  *                       type: integer
- *                       example: 24
  *                     totalPages:
  *                       type: integer
- *                       example: 3
  *             example:
  *               trains:
  *                 - id: series-e353
@@ -147,7 +191,7 @@ const router = Router();
  *                 totalItems: 24
  *                 totalPages: 3
  *       400:
- *         description: Invalid pagination parameters.
+ *         description: Invalid pagination, search, filter, or sorting parameters.
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
