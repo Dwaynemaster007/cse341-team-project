@@ -101,6 +101,105 @@ describe('GET /api/trains', () => {
     });
   });
 
+  test('searches trains by name', async () => {
+    const response = await request(app)
+      .get('/api/trains?q=Series E353');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(1);
+    expect(response.body.trains[0].id).toBe('series-e353');
+  });
+
+  test('searches trains by operator', async () => {
+    const response = await request(app)
+      .get('/api/trains?q=JR Hokkaido');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(1);
+    expect(response.body.trains[0].id).toBe('kiha-261');
+  });
+
+  test('searches without case sensitivity', async () => {
+    const response = await request(app)
+      .get('/api/trains?q=series e353');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(1);
+    expect(response.body.trains[0].id).toBe('series-e353');
+  });
+
+  test('filters trains by type', async () => {
+    const response = await request(app)
+      .get('/api/trains?type=Steam Excursion');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(1);
+    expect(response.body.trains[0].id).toBe('steam-c11');
+  });
+
+  test('filters trains by power source', async () => {
+    const response = await request(app)
+      .get('/api/trains?powerSource=Diesel');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(1);
+    expect(response.body.trains[0].id).toBe('kiha-261');
+  });
+
+  test('sorts trains by speed in ascending order', async () => {
+    const response = await request(app)
+      .get('/api/trains?sortBy=maxSpeedKmh&sortOrder=asc');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains[0].id).toBe('steam-c11');
+    expect(response.body.trains[0].maxSpeedKmh).toBe(65);
+  });
+
+  test('sorts trains by capacity in descending order', async () => {
+    const response = await request(app)
+      .get('/api/trains?sortBy=capacity&sortOrder=desc');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains[0].id).toBe('series-e353');
+    expect(response.body.trains[0].capacity).toBe(360);
+  });
+
+  test('combines search and filters', async () => {
+    const response = await request(app)
+      .get('/api/trains?q=JR&type=Limited Express&powerSource=Electric');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(2);
+    expect(response.body.trains).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'series-e353' }),
+        expect.objectContaining({ id: 'series-287' })
+      ])
+    );
+  });
+
+  test('paginates filtered results correctly', async () => {
+    const response = await request(app)
+      .get('/api/trains?type=Limited Express&limit=1');
+
+    expect(response.status).toBe(200);
+    expect(response.body.trains).toHaveLength(1);
+    expect(response.body.pagination).toEqual({
+      currentPage: 1,
+      limit: 1,
+      totalItems: 2,
+      totalPages: 2
+    });
+  });
+
+  test('rejects a search parameter with an invalid format', async () => {
+    const response = await request(app)
+      .get('/api/trains?q=JR&q=East');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toHaveProperty('message');
+  });
+
   test('rejects an invalid page number', async () => {
     const response = await request(app).get('/api/trains?page=0');
 
