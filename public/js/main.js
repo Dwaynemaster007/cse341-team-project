@@ -46,6 +46,12 @@ const hookTrainsCatalog = () => {
     const previousButton = document.getElementById('trains-previous');
     const nextButton = document.getElementById('trains-next');
     const pageSizeSelect = document.getElementById('trains-page-size');
+    const searchInput = document.getElementById('trains-search');
+    const typeSelect = document.getElementById('trains-type');
+    const powerSelect = document.getElementById('trains-power');
+    const sortSelect = document.getElementById('trains-sort');
+    const sortOrderSelect = document.getElementById('trains-sort-order');
+    const resetFiltersButton = document.getElementById('trains-reset-filters');
 
     if (!listEl || !templateEl) return;
 
@@ -92,9 +98,17 @@ const hookTrainsCatalog = () => {
         }
 
         try {
-            const response = await fetch(
-                `/api/trains?page=${currentPage}&limit=${pageSize}`
-            );
+            const params = new URLSearchParams({
+                page: currentPage,
+                limit: pageSize,
+                q: searchInput?.value.trim() || '',
+                type: typeSelect?.value || '',
+                powerSource: powerSelect?.value || '',
+                sortBy: sortSelect?.value || 'name',
+                sortOrder: sortOrderSelect?.value || 'asc'
+            });
+
+            const response = await fetch(`/api/trains?${params.toString()}`);
 
             if (!response.ok) {
                 throw new Error(`Failed to load trains (${response.status})`);
@@ -159,6 +173,41 @@ const hookTrainsCatalog = () => {
     if (pageSizeSelect) {
         pageSizeSelect.addEventListener('change', () => {
             pageSize = Number(pageSizeSelect.value);
+            currentPage = 1;
+            loadTrains();
+        });
+    }
+
+    // Reload trains when search or filters change.
+    const filterControls = [
+        searchInput,
+        typeSelect,
+        powerSelect,
+        sortSelect,
+        sortOrderSelect
+    ];
+
+    filterControls.forEach((control) => {
+        if (!control) return;
+
+        control.addEventListener(
+            control === searchInput ? 'input' : 'change',
+            () => {
+                currentPage = 1;
+                loadTrains();
+            }
+        );
+    });
+
+    // Reset all filters to their default values.
+    if (resetFiltersButton) {
+        resetFiltersButton.addEventListener('click', () => {
+            if (searchInput) searchInput.value = '';
+            if (typeSelect) typeSelect.value = '';
+            if (powerSelect) powerSelect.value = '';
+            if (sortSelect) sortSelect.value = 'name';
+            if (sortOrderSelect) sortOrderSelect.value = 'asc';
+
             currentPage = 1;
             loadTrains();
         });
