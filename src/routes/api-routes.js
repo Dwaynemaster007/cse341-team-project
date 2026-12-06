@@ -284,8 +284,218 @@ router.get('/api/trips/:id', getTripById);
  *               message: Failed to fetch bookings
  */
 router.get('/api/bookings', requireApiLogin, bookingsApi);
+
+/**
+ * @openapi
+ * /api/bookings/schedules:
+ *   get:
+ *     summary: List the schedules a booking can be moved to
+ *     description: >
+ *       Requires an authenticated session. Returns every schedule's id, trip,
+ *       departure time and operating days, used by the booking admin page to
+ *       build the schedule options when a booking is edited.
+ *     tags:
+ *       - Bookings
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: integer
+ *                   tripId:
+ *                     type: string
+ *                   departureTime:
+ *                     type: string
+ *                   daysOfWeek:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *             example:
+ *               - id: 1
+ *                 tripId: alpine-panorama
+ *                 departureTime: "08:30"
+ *                 daysOfWeek: [monday, tuesday, wednesday, thursday, friday]
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       500:
+ *         description: Failed to list schedules
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Failed to list booking schedules
+ */
 router.get('/api/bookings/schedules', requireApiLogin, listBookingSchedules);
 
+/**
+ * @openapi
+ * /api/bookings/{id}:
+ *   put:
+ *     summary: Update a booking's trip, schedule, day or ticket class
+ *     description: >
+ *       Requires an authenticated session. Admins can update any booking; other
+ *       users can only update bookings where a passenger's email matches their
+ *       account email. tripId, scheduleId and selectedDay default to the
+ *       booking's current values. The schedule must belong to the trip and run on
+ *       the selected day, and the ticket class must be available on that day.
+ *     tags:
+ *       - Bookings
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The booking's confirmation id
+ *         schema:
+ *           type: string
+ *         example: JRW6GCNMRM
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - ticketClass
+ *             properties:
+ *               ticketClass:
+ *                 type: string
+ *                 example: premium
+ *               tripId:
+ *                 type: string
+ *                 example: alpine-panorama
+ *               scheduleId:
+ *                 type: string
+ *                 description: Numeric schedule id, sent as a string
+ *                 example: "1"
+ *               selectedDay:
+ *                 type: string
+ *                 example: friday
+ *     responses:
+ *       200:
+ *         description: The updated booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *             example:
+ *               id: JRW6GCNMRM
+ *               scheduleId: "1"
+ *               tripId: alpine-panorama
+ *               ticketClass: premium
+ *               selectedDay: friday
+ *       400:
+ *         description: Missing or invalid ticket class, trip, schedule or day
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Ticket class is not available on the selected day
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       403:
+ *         description: The booking does not belong to the signed-in user
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: No booking has this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Booking not found
+ *       409:
+ *         description: The booking changed while it was being edited
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: The booking changed. Reload it and try again.
+ *       500:
+ *         description: Failed to update the booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Failed to update booking
+ *   delete:
+ *     summary: Delete a booking
+ *     description: >
+ *       Requires an authenticated session. Admins can delete any booking; other
+ *       users can only delete bookings where a passenger's email matches their
+ *       account email.
+ *     tags:
+ *       - Bookings
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The booking's confirmation id
+ *         schema:
+ *           type: string
+ *         example: JRW6GCNMRM
+ *     responses:
+ *       204:
+ *         description: Booking deleted (no response body)
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       403:
+ *         description: The booking does not belong to the signed-in user
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: No booking has this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Booking not found
+ *       500:
+ *         description: Failed to delete the booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Failed to delete booking
+ */
 router.put('/api/bookings/:id', requireApiLogin, updateBooking);
 router.delete('/api/bookings/:id', requireApiLogin, deleteBooking);
 
