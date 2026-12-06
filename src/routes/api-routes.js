@@ -11,8 +11,13 @@ import {
   getAllTicketClasses,
   getTicketClassesForDay,
 } from '../controllers/ticket-classes.js';
-import { getMyBookings } from '../controllers/bookings.js';
-import { requireApiLogin } from '../middleware/auth.js';
+import { requireApiRole } from '../middleware/auth.js';
+import {
+  getAllUsers,
+  getUserById,
+  updateUser,
+  deleteUser
+} from '../controllers/users.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -61,6 +66,70 @@ const router = Router();
  *             type: string
  *         description:
  *           type: string
+ *     Pagination:
+ *       type: object
+ *       description: Describes which slice of the results was returned.
+ *       properties:
+ *         page:
+ *           type: integer
+ *           example: 1
+ *         limit:
+ *           type: integer
+ *           example: 10
+ *         totalItems:
+ *           type: integer
+ *           description: Number of records that match the query (not just this page)
+ *           example: 14
+ *         totalPages:
+ *           type: integer
+ *           example: 2
+ *         hasNextPage:
+ *           type: boolean
+ *           example: true
+ *         hasPreviousPage:
+ *           type: boolean
+ *           example: false
+ *     ValidationError:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: Invalid query parameters
+ *         errors:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               field:
+ *                 type: string
+ *               message:
+ *                 type: string
+ *   parameters:
+ *     PageParam:
+ *       in: query
+ *       name: page
+ *       description: Page number to return (starts at 1)
+ *       schema:
+ *         type: integer
+ *         minimum: 1
+ *         default: 1
+ *     LimitParam:
+ *       in: query
+ *       name: limit
+ *       description: Number of records per page (maximum 50)
+ *       schema:
+ *         type: integer
+ *         minimum: 1
+ *         maximum: 50
+ *         default: 10
+ *     OrderParam:
+ *       in: query
+ *       name: order
+ *       description: Sort direction
+ *       schema:
+ *         type: string
+ *         enum: [asc, desc]
+ *         default: asc
  *   responses:
  *     ServerError:
  *       description: Unexpected server or database error
@@ -78,12 +147,79 @@ const router = Router();
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get all trains
+ *     summary: Get, search, filter, and sort paginated trains
+ *     description: Returns trains in pages, with optional search, filtering, and sorting.
  *     tags:
  *       - Trains
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number to retrieve.
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of trains per page.
+ *       - in: query
+ *         name: q
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Search train names and operators (case-insensitive).
+ *       - in: query
+ *         name: type
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - Limited Express
+ *             - Diesel Limited Express
+ *             - Steam Excursion
+ *         description: Filter trains by train type.
+ *       - in: query
+ *         name: powerSource
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - Electric
+ *             - Diesel
+ *             - Steam
+ *         description: Filter trains by power source.
+ *       - in: query
+ *         name: sortBy
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - name
+ *             - maxSpeedKmh
+ *             - capacity
+ *           default: name
+ *         description: Field used to sort the results.
+ *       - in: query
+ *         name: sortOrder
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - asc
+ *             - desc
+ *           default: asc
+ *         description: Sort direction (ascending or descending).
  *     responses:
  *       200:
- *         description: Trains returned successfully
+ *         description: Filtered and paginated trains returned successfully.
  *         content:
  *           application/json:
  *             schema:
@@ -93,6 +229,17 @@ const router = Router();
  *                   type: array
  *                   items:
  *                     type: object
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     currentPage:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                     totalItems:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
  *             example:
  *               trains:
  *                 - id: series-e353
@@ -102,6 +249,13 @@ const router = Router();
  *                   maxSpeedKmh: 130
  *                   capacity: 360
  *                   powerSource: Electric
+ *               pagination:
+ *                 currentPage: 1
+ *                 limit: 10
+ *                 totalItems: 24
+ *                 totalPages: 3
+ *       400:
+ *         description: Invalid pagination, search, filter, or sorting parameters.
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
@@ -168,18 +322,56 @@ router.get('/api/trains', trainsApi);
  * @openapi
  * /api/trips:
  *   get:
- *     summary: Get all trips
+ *     summary: Get a page of trips
+ *     description: Returns trips 10 at a time by default, sorted by name, with pagination metadata.
  *     tags:
  *       - Trips
+ *     parameters:
+ *       - $ref: '#/components/parameters/PageParam'
+ *       - $ref: '#/components/parameters/LimitParam'
+ *       - in: query
+ *         name: sort
+ *         description: Field to sort by
+ *         schema:
+ *           type: string
+ *           enum: [name, region, bestSeason, distance]
+ *           default: name
+ *       - $ref: '#/components/parameters/OrderParam'
  *     responses:
  *       200:
- *         description: Trips returned successfully
+ *         description: One page of trips. A page past the last one returns an empty data array.
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 $ref: '#/components/schemas/Trip'
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Trip'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ *                 query:
+ *                   type: object
+ *                   description: The sort that was applied
+ *                   properties:
+ *                     sort:
+ *                       type: string
+ *                       example: name
+ *                     order:
+ *                       type: string
+ *                       example: asc
+ *       400:
+ *         description: Invalid page, limit, sort or order
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ValidationError'
+ *             example:
+ *               message: Invalid query parameters
+ *               errors:
+ *                 - field: limit
+ *                   message: limit must be a whole number between 1 and 50.
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
@@ -415,5 +607,168 @@ router.get("/api/stations", getAllStations);
  *         $ref: '#/components/responses/ServerError'
  */
 router.get("/api/stations/:id", getStationById);
+
+// ===== W04 FS3: User administration API =====
+/**
+ * @openapi
+ * components:
+ *   securitySchemes:
+ *     SessionCookie:
+ *       type: apiKey
+ *       in: cookie
+ *       name: connect.sid
+ *   schemas:
+ *     AdminUser:
+ *       type: object
+ *       properties:
+ *         id: { type: string, example: 507f1f77bcf86cd799439011 }
+ *         displayName: { type: string, example: Aiko Tanaka }
+ *         username: { type: string, example: aiko.tanaka }
+ *         email: { type: string, example: aiko@example.com }
+ *         role: { type: string, enum: [customer, admin] }
+ *     UserUpdate:
+ *       type: object
+ *       properties:
+ *         displayName: { type: string, maxLength: 60 }
+ *         username: { type: string, pattern: '^[a-z0-9._-]{3,30}$' }
+ *         email: { type: string, format: email }
+ *         role: { type: string, enum: [customer, admin] }
+ *       additionalProperties: false
+ */
+
+/**
+ * @openapi
+ * /api/users:
+ *   get:
+ *     summary: List all registered users
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     responses:
+ *       200:
+ *         description: Users returned without authentication fields
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 users:
+ *                   type: array
+ *                   items: { $ref: '#/components/schemas/AdminUser' }
+ *       401:
+ *         description: Authentication required
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *       403:
+ *         description: Administrator role required
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.get('/api/users', requireApiRole('admin'), getAllUsers);
+
+/**
+ * @openapi
+ * /api/users/{id}:
+ *   get:
+ *     summary: Retrieve an individual user
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: User details returned without authentication fields
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AdminUser' }
+ *       400: { description: Invalid MongoDB user ID }
+ *       401: { description: Authentication required }
+ *       403: { description: Administrator role required }
+ *       404: { description: User not found }
+ *       500: { $ref: '#/components/responses/ServerError' }
+ *   put:
+ *     summary: Update user profile or role
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: '#/components/schemas/UserUpdate' }
+ *     responses:
+ *       200:
+ *         description: Updated user returned without authentication fields
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/AdminUser' }
+ *       400: { description: Invalid ID, field, or request body }
+ *       401: { description: Authentication required }
+ *       403: { description: Administrator self-protection denied the change }
+ *       404: { description: User not found }
+ *       409: { description: Username or email already exists }
+ *       500: { $ref: '#/components/responses/ServerError' }
+ *   patch:
+ *     summary: Partially update user profile or role
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema: { $ref: '#/components/schemas/UserUpdate' }
+ *     responses:
+ *       200: { description: Updated user returned }
+ *       400: { description: Invalid ID, field, or request body }
+ *       401: { description: Authentication required }
+ *       403: { description: Administrator self-protection denied the change }
+ *       404: { description: User not found }
+ *       409: { description: Username or email already exists }
+ *       500: { $ref: '#/components/responses/ServerError' }
+ *   delete:
+ *     summary: Delete a registered user
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema: { type: string }
+ *     responses:
+ *       200:
+ *         description: User deleted
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/Message' }
+ *       400: { description: Invalid MongoDB user ID }
+ *       401: { description: Authentication required }
+ *       403: { description: Administrator role required or self-delete denied }
+ *       404: { description: User not found }
+ *       500: { $ref: '#/components/responses/ServerError' }
+ */
+router.get('/api/users/:id', requireApiRole('admin'), getUserById);
+router.put('/api/users/:id', requireApiRole('admin'), updateUser);
+router.patch('/api/users/:id', requireApiRole('admin'), updateUser);
+router.delete('/api/users/:id', requireApiRole('admin'), deleteUser);
 
 export default router;

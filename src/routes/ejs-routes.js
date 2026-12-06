@@ -21,11 +21,8 @@ import {
   adminDashboardPage,
   userDashboardPage
 } from '../controllers/auth.js';
-
-import {
-  requirePageRole,
-  requirePageLogin
-} from '../middleware/auth.js';
+import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
+import { usersAdminPage } from '../controllers/users.js';
 
 /**
  * Routes that render EJS pages.
@@ -68,5 +65,6 @@ router.get('/dashboard', requirePageLogin, userDashboardPage);
 
 // ===== Admin pages (admin role required) =====
 router.get('/admin', requirePageRole('admin'), adminDashboardPage);
+router.get('/users-admin', requirePageLogin, requirePageRole('admin'), usersAdminPage);
 
 export default router;
