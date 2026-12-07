@@ -1,11 +1,13 @@
 import mongoose from 'mongoose';
 import User from '../models/schemas/users.js';
 import { Role, ROLE_NAMES } from '../models/schemas/roles.js';
+import { findUsersPage } from '../models/users.js';
 import { buildPagination, parsePagination } from '../includes/pagination.js';
 
 const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EDITABLE_FIELDS = ['displayName', 'username', 'email', 'role'];
+const MAX_KEYWORD_LENGTH = 100;
 
 const toPublicUser = (user) => ({
     id: user._id.toString(),
@@ -39,6 +41,16 @@ const getUsersPage = async (req, res) => {
         { page: req.query.page, limit: req.query.limit },
         { sortFields: ['username'], defaultSort: 'username' }
     );
+    const { q, role } = req.query;
+
+    const keyword = typeof q === 'string' ? q.trim() : undefined;
+    if (q !== undefined && (!keyword || keyword.length > MAX_KEYWORD_LENGTH)) {
+        errors.push({ field: 'q', message: `q must be between 1 and ${MAX_KEYWORD_LENGTH} characters after trimming.` });
+    }
+
+    if (role !== undefined && !ROLE_NAMES.includes(role)) {
+        errors.push({ field: 'role', message: 'role must be customer or admin.' });
+    }
 
     if (errors.length > 0) {
         return res.status(400).json({ message: 'Invalid query parameters', errors });
@@ -47,19 +59,17 @@ const getUsersPage = async (req, res) => {
     const { page, limit, sort, order } = options;
 
     try {
-        const [users, totalItems] = await Promise.all([
-            User.find({})
-                .sort({ username: 1 })
-                .skip((page - 1) * limit)
-                .limit(limit)
-                .populate('role'),
-            User.countDocuments({})
-        ]);
+        const query = { sort, order };
+
+        if (keyword !== undefined) query.q = keyword;
+        if (role !== undefined) query.role = role;
+
+        const { users, totalItems } = await findUsersPage({ page, limit, keyword, role });
 
         return res.status(200).json({
             data: users.map(toPublicUser),
             pagination: buildPagination({ page, limit, totalItems }),
-            query: { sort, order }
+            query
         });
     } catch (error) {
         console.error('GET /api/users failed:', error.message);

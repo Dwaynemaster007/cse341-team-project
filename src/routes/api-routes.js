@@ -598,6 +598,14 @@ router.get("/api/stations/:id", getStationById);
  *     parameters:
  *       - $ref: '#/components/parameters/PageParam'
  *       - $ref: '#/components/parameters/LimitParam'
+ *       - in: query
+ *         name: q
+ *         description: Case-insensitive substring search across display name, username, and email. Use 1 to 100 characters after trimming, or omit to skip keyword filtering.
+ *         schema: { type: string, minLength: 1, example: ana }
+ *       - in: query
+ *         name: role
+ *         description: Limit results to users with this role.
+ *         schema: { type: string, enum: [customer, admin] }
  *     responses:
  *       200:
  *         description: A page of users sorted by username, without authentication fields
@@ -616,8 +624,10 @@ router.get("/api/stations/:id", getStationById);
  *                   properties:
  *                     sort: { type: string, example: username }
  *                     order: { type: string, example: asc }
+ *                     q: { type: string, example: ana }
+ *                     role: { type: string, enum: [customer, admin] }
  *       400:
- *         description: Invalid pagination parameters
+ *         description: Invalid pagination or filter parameters
  *         content:
  *           application/json:
  *             schema: { $ref: '#/components/schemas/ValidationError' }

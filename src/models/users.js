@@ -53,4 +53,30 @@ const setUserRole = async (email, roleName) => {
     ).populate('role');
 };
 
-export { createUser, findUserByEmail, verifyPassword, setUserRole };
+const findUsersPage = async ({ page, limit, keyword, role }) => {
+    const filter = {};
+
+    if (keyword !== undefined) {
+        const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const match = new RegExp(escaped, 'i');
+        filter.$or = [{ displayName: match }, { username: match }, { email: match }];
+    }
+
+    if (role !== undefined) {
+        const matchingRole = await Role.findOne({ name: role }).select('_id').lean();
+        filter.role = { $in: matchingRole ? [matchingRole._id] : [] };
+    }
+
+    const [users, totalItems] = await Promise.all([
+        User.find(filter)
+            .sort({ username: 1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .populate('role'),
+        User.countDocuments(filter)
+    ]);
+
+    return { users, totalItems };
+};
+
+export { createUser, findUserByEmail, verifyPassword, setUserRole, findUsersPage };
