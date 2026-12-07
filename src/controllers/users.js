@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import User from '../models/schemas/users.js';
 import { Role, ROLE_NAMES } from '../models/schemas/roles.js';
+import { buildPagination, parsePagination } from '../includes/pagination.js';
 
 const USERNAME_PATTERN = /^[a-z0-9._-]{3,30}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -27,6 +28,39 @@ const getAllUsers = async (req, res) => {
     try {
         const users = await User.find({}).populate('role').sort({ displayName: 1 });
         return res.status(200).json({ users: users.map(toPublicUser) });
+    } catch (error) {
+        console.error('GET /api/users failed:', error.message);
+        return res.status(500).json({ message: 'Internal server error' });
+    }
+};
+
+const getUsersPage = async (req, res) => {
+    const { errors, options } = parsePagination(
+        { page: req.query.page, limit: req.query.limit },
+        { sortFields: ['username'], defaultSort: 'username' }
+    );
+
+    if (errors.length > 0) {
+        return res.status(400).json({ message: 'Invalid query parameters', errors });
+    }
+
+    const { page, limit, sort, order } = options;
+
+    try {
+        const [users, totalItems] = await Promise.all([
+            User.find({})
+                .sort({ username: 1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .populate('role'),
+            User.countDocuments({})
+        ]);
+
+        return res.status(200).json({
+            data: users.map(toPublicUser),
+            pagination: buildPagination({ page, limit, totalItems }),
+            query: { sort, order }
+        });
     } catch (error) {
         console.error('GET /api/users failed:', error.message);
         return res.status(500).json({ message: 'Internal server error' });
@@ -194,4 +228,4 @@ const deleteUser = async (req, res) => {
     }
 };
 
-export { usersAdminPage, getAllUsers, getUserById, updateUser, deleteUser };
+export { usersAdminPage, getAllUsers, getUsersPage, getUserById, updateUser, deleteUser };

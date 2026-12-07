@@ -71,8 +71,10 @@ describe('Protected user administration', () => {
         expect(page.text).toContain('User Administration');
         expect(page.text).toContain('users-table-wrap');
         expect(response.status).toBe(200);
-        expect(response.body.users).toHaveLength(3);
-        expect(response.body.users[0]).toHaveProperty('role');
+        expect(response.body.data).toHaveLength(3);
+        expect(response.body.data[0]).toHaveProperty('role');
+        expect(response.body.pagination).toMatchObject({ page: 1, limit: 10, totalItems: 3 });
+        expect(response.body.query).toEqual({ sort: 'username', order: 'asc' });
         expect(JSON.stringify(response.body)).not.toMatch(/password(Hash)?/i);
     });
 
