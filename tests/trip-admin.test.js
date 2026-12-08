@@ -189,6 +189,54 @@ describe('Protected trip API', () => {
         expect(savedTrip.body.name).toBe('Updated Alpine Panorama');
     });
 
+    test('rejects an empty trip name with status 400', async () => {
+        const agent = await createAdminAgent();
+        const csrfToken = await getCsrfToken(agent, '/admin/trips');
+
+        const tripResponse = await agent.get('/api/trips/alpine-panorama');
+        const updateData = getTripUpdateData(tripResponse.body);
+        updateData.name = '';
+
+        const response = await agent
+            .put('/api/trips/alpine-panorama')
+            .set('X-CSRF-Token', csrfToken)
+            .send(updateData);
+
+        expect(response.status).toBe(400);
+    });
+
+    test('rejects a non-numeric trip distance with status 400', async () => {
+        const agent = await createAdminAgent();
+        const csrfToken = await getCsrfToken(agent, '/admin/trips');
+
+        const tripResponse = await agent.get('/api/trips/alpine-panorama');
+        const updateData = getTripUpdateData(tripResponse.body);
+        updateData.distance = 'abc';
+
+        const response = await agent
+            .put('/api/trips/alpine-panorama')
+            .set('X-CSRF-Token', csrfToken)
+            .send(updateData);
+
+        expect(response.status).toBe(400);
+    });
+
+    test('rejects a negative trip distance with status 400', async () => {
+        const agent = await createAdminAgent();
+        const csrfToken = await getCsrfToken(agent, '/admin/trips');
+
+        const tripResponse = await agent.get('/api/trips/alpine-panorama');
+        const updateData = getTripUpdateData(tripResponse.body);
+        updateData.distance = -50;
+
+        const response = await agent
+            .put('/api/trips/alpine-panorama')
+            .set('X-CSRF-Token', csrfToken)
+            .send(updateData);
+
+        expect(response.status).toBe(400);
+    });
+
     test('allows administrators to unassign a schedule without bookings', async () => {
         const agent = await createAdminAgent();
         const csrfToken = await getCsrfToken(agent, '/admin/trips');
