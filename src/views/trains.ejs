@@ -8,10 +8,79 @@
 </section>
 
 <section class="trains-catalog">
+
+    <div class="trains-filters">
+        <div class="trains-search">
+            <label for="trains-search">Search trains</label>
+            <input type="search" id="trains-search" placeholder="Search by train name or operator...">
+        </div>
+
+        <div class="trains-filter">
+            <label for="trains-type">Train type</label>
+            <select id="trains-type">
+                <option value="">All types</option>
+                <option value="Limited Express">Limited Express</option>
+                <option value="Diesel Limited Express">Diesel Limited Express</option>
+                <option value="Steam Excursion">Steam Excursion</option>
+            </select>
+        </div>
+
+        <div class="trains-filter">
+            <label for="trains-power">Power source</label>
+            <select id="trains-power">
+                <option value="">All power sources</option>
+                <option value="Electric">Electric</option>
+                <option value="Diesel">Diesel</option>
+                <option value="Steam">Steam</option>
+            </select>
+        </div>
+
+        <div class="trains-filter">
+            <label for="trains-sort">Sort by</label>
+            <select id="trains-sort">
+                <option value="name">Name</option>
+                <option value="maxSpeedKmh">Maximum speed</option>
+                <option value="capacity">Capacity</option>
+            </select>
+        </div>
+
+        <div class="trains-filter">
+            <label for="trains-sort-order">Sort order</label>
+            <select id="trains-sort-order">
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
+            </select>
+        </div>
+
+        <button type="button" id="trains-reset-filters">
+            Clear filters
+        </button>
+    </div>
+
     <div class="trains-state" id="trains-loading">Loading trains...</div>
     <div class="trains-state trains-error" id="trains-error" hidden></div>
 
     <div class="trains-grid" id="trains-list"></div>
+    <div class="trains-pagination" id="trains-pagination" hidden>
+        <p id="trains-page-info" aria-live="polite"></p>
+        <div class="trains-pagination-controls">
+            <button type="button" id="trains-previous" disabled>
+                Previous
+            </button>
+            <span id="trains-current-page"></span>
+            <button type="button" id="trains-next" disabled>
+                Next
+            </button>
+        </div>
+        <label for="trains-page-size">
+            Trains per page:
+        </label>
+        <select id="trains-page-size">
+            <option value="10" selected>10</option>
+            <option value="5">5</option>
+            <option value="20">20</option>
+        </select>
+    </div>
 
     <template id="train-card-template">
         <article class="train-card">

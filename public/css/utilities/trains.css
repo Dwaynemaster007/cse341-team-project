@@ -20,6 +20,63 @@
 .trains-catalog {
     display: block;
 
+    .trains-filters {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: var(--space-md);
+        margin-bottom: var(--space-xl);
+        padding: var(--space-lg);
+        border: 1px solid #cfdbf7;
+        border-radius: var(--radius-lg);
+        background: #f8faff;
+    }
+
+    .trains-search,
+    .trains-filter {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs);
+    }
+
+    .trains-filters label {
+        color: var(--clr-text-secondary);
+        font-size: var(--font-size-sm);
+        font-weight: 600;
+    }
+
+    .trains-filters input,
+    .trains-filters select {
+        width: 100%;
+        min-width: 0;
+        padding: var(--space-sm) var(--space-md);
+        border: 1px solid #b7c4e8;
+        border-radius: var(--radius-sm);
+        background: #ffffff;
+        color: var(--clr-text-primary);
+        font: inherit;
+    }
+
+    .trains-filters input:focus,
+    .trains-filters select:focus {
+        outline: 2px solid var(--clr-primary);
+        outline-offset: 2px;
+    }
+
+    .trains-filters button {
+        align-self: end;
+        padding: var(--space-sm) var(--space-md);
+        border: 1px solid #b7c4e8;
+        border-radius: var(--radius-sm);
+        background: #ffffff;
+        color: var(--clr-text-primary);
+        cursor: pointer;
+        font: inherit;
+    }
+
+    .trains-filters button:hover {
+        background: #eaf0ff;
+    }
+
     .trains-state {
         margin-bottom: var(--space-md);
         color: var(--clr-text-secondary);
@@ -126,5 +183,64 @@
         .trains-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
         }
+        .trains-filters {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .trains-search {
+            grid-column: 1 / -1;
+        }
+    }
+}
+
+.trains-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-md);
+    margin-top: var(--space-xl);
+    padding: var(--space-lg);
+    border: 1px solid #cfdbf7;
+    border-radius: var(--radius-lg);
+    background: #f8faff;
+
+    p {
+        width: 100%;
+        margin: 0;
+        text-align: center;
+        color: var(--clr-text-secondary);
+    }
+
+    .trains-pagination-controls {
+        display: flex;
+        align-items: center;
+        gap: var(--space-md);
+    }
+
+    button,
+    select {
+        padding: var(--space-sm) var(--space-md);
+        border: 1px solid #b7c4e8;
+        border-radius: var(--radius-sm);
+        background: #ffffff;
+        color: var(--clr-text-primary);
+    }
+
+    button {
+        cursor: pointer;
+    }
+
+    button:disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+
+    button:not(:disabled):hover {
+        background: #eaf0ff;
+    }
+
+    label {
+        color: var(--clr-text-secondary);
     }
 }

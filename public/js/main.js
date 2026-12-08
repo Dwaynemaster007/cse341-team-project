@@ -34,58 +34,186 @@ const hookSeasonSorter = () => {
     }
 };
 
-const hookTrainsCatalog = async () => {
+const hookTrainsCatalog = () => {
     const listEl = document.getElementById('trains-list');
     const templateEl = document.getElementById('train-card-template');
     const loadingEl = document.getElementById('trains-loading');
     const errorEl = document.getElementById('trains-error');
 
-    if (!listEl || !templateEl) {
-        return;
-    }
+    const paginationEl = document.getElementById('trains-pagination');
+    const pageInfoEl = document.getElementById('trains-page-info');
+    const currentPageEl = document.getElementById('trains-current-page');
+    const previousButton = document.getElementById('trains-previous');
+    const nextButton = document.getElementById('trains-next');
+    const pageSizeSelect = document.getElementById('trains-page-size');
+    const searchInput = document.getElementById('trains-search');
+    const typeSelect = document.getElementById('trains-type');
+    const powerSelect = document.getElementById('trains-power');
+    const sortSelect = document.getElementById('trains-sort');
+    const sortOrderSelect = document.getElementById('trains-sort-order');
+    const resetFiltersButton = document.getElementById('trains-reset-filters');
 
-    try {
-        const response = await fetch('/api/trains');
-        if (!response.ok) {
-            throw new Error(`Failed to load trains (${response.status})`);
-        }
+    if (!listEl || !templateEl) return;
 
-        const payload = await response.json();
-        const trains = payload.trains || [];
+    let currentPage = 1;
+    let pageSize = 10;
+
+    const renderTrains = (trains) => {
         const fragment = document.createDocumentFragment();
 
         trains.forEach((train) => {
             const card = templateEl.content.cloneNode(true);
             const imageEl = card.querySelector('[data-field="image"]');
 
-            imageEl.src = train.imageUrl;
+            imageEl.src = train.imageUrl || '';
             imageEl.alt = train.imageAlt || `${train.name} train`;
 
-            card.querySelector('[data-field="name"]').textContent = train.name;
-            card.querySelector('[data-field="operator"]').textContent = train.operator;
-            card.querySelector('[data-field="type"]').textContent = train.type;
-            card.querySelector('[data-field="speed"]').textContent = `${train.maxSpeedKmh} km/h`;
-            card.querySelector('[data-field="seats"]').textContent = `${train.capacity} seats`;
-            card.querySelector('[data-field="power"]').textContent = train.powerSource;
-            card.querySelector('[data-field="description"]').textContent = train.description;
-            card.querySelector('[data-field="best-for"]').textContent = train.bestFor;
+            card.querySelector('[data-field="name"]').textContent = train.name || '';
+            card.querySelector('[data-field="operator"]').textContent = train.operator || '';
+            card.querySelector('[data-field="type"]').textContent = train.type || '';
+            card.querySelector('[data-field="speed"]').textContent = `${train.maxSpeedKmh ?? 'N/A'} km/h`;
+            card.querySelector('[data-field="seats"]').textContent = `${train.capacity ?? 'N/A'} seats`;
+            card.querySelector('[data-field="power"]').textContent = train.powerSource || '';
+            card.querySelector('[data-field="description"]').textContent = train.description || '';
+            card.querySelector('[data-field="best-for"]').textContent = train.bestFor || '';
 
             fragment.appendChild(card);
         });
 
         listEl.replaceChildren(fragment);
+    };
+
+    const loadTrains = async () => {
         if (loadingEl) {
-            loadingEl.hidden = true;
+            loadingEl.hidden = false;
+            loadingEl.textContent = 'Loading trains...';
         }
-    } catch (error) {
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
+
         if (errorEl) {
-            errorEl.hidden = false;
-            errorEl.textContent = 'Unable to load trains right now. Please try again in a moment.';
+            errorEl.hidden = true;
         }
+
+        if (paginationEl) {
+            paginationEl.hidden = true;
+        }
+
+        try {
+            const params = new URLSearchParams({
+                page: currentPage,
+                limit: pageSize,
+                q: searchInput?.value.trim() || '',
+                type: typeSelect?.value || '',
+                powerSource: powerSelect?.value || '',
+                sortBy: sortSelect?.value || 'name',
+                sortOrder: sortOrderSelect?.value || 'asc'
+            });
+
+            const response = await fetch(`/api/trains?${params.toString()}`);
+
+            if (!response.ok) {
+                throw new Error(`Failed to load trains (${response.status})`);
+            }
+
+            const payload = await response.json();
+            const trains = payload.trains || [];
+            const pagination = payload.pagination;
+
+            renderTrains(trains);
+
+            if (loadingEl) {
+                loadingEl.hidden = true;
+            }
+
+            if (paginationEl && pagination) {
+                paginationEl.hidden = false;
+
+                const { currentPage: page, totalPages, totalItems } = pagination;
+
+                pageInfoEl.textContent = `Showing ${trains.length} of ${totalItems} trains`;
+                currentPageEl.textContent = `Page ${page} of ${totalPages}`;
+
+                previousButton.disabled = page <= 1;
+                nextButton.disabled = page >= totalPages;
+            }
+
+            if (trains.length === 0 && loadingEl) {
+                loadingEl.hidden = false;
+                loadingEl.textContent = 'No trains are available.';
+            }
+        } catch (error) {
+            console.error('Error loading trains:', error);
+
+            if (loadingEl) {
+                loadingEl.hidden = true;
+            }
+
+            if (errorEl) {
+                errorEl.hidden = false;
+                errorEl.textContent = 'Unable to load trains right now. Please try again in a moment.';
+            }
+        }
+    };
+
+    if (previousButton) {
+        previousButton.addEventListener('click', () => {
+            if (currentPage > 1) {
+                currentPage -= 1;
+                loadTrains();
+            }
+        });
     }
+
+    if (nextButton) {
+        nextButton.addEventListener('click', () => {
+            currentPage += 1;
+            loadTrains();
+        });
+    }
+
+    if (pageSizeSelect) {
+        pageSizeSelect.addEventListener('change', () => {
+            pageSize = Number(pageSizeSelect.value);
+            currentPage = 1;
+            loadTrains();
+        });
+    }
+
+    // Reload trains when search or filters change.
+    const filterControls = [
+        searchInput,
+        typeSelect,
+        powerSelect,
+        sortSelect,
+        sortOrderSelect
+    ];
+
+    filterControls.forEach((control) => {
+        if (!control) return;
+
+        control.addEventListener(
+            control === searchInput ? 'input' : 'change',
+            () => {
+                currentPage = 1;
+                loadTrains();
+            }
+        );
+    });
+
+    // Reset all filters to their default values.
+    if (resetFiltersButton) {
+        resetFiltersButton.addEventListener('click', () => {
+            if (searchInput) searchInput.value = '';
+            if (typeSelect) typeSelect.value = '';
+            if (powerSelect) powerSelect.value = '';
+            if (sortSelect) sortSelect.value = 'name';
+            if (sortOrderSelect) sortOrderSelect.value = 'asc';
+
+            currentPage = 1;
+            loadTrains();
+        });
+    }
+
+    loadTrains();
 };
 
 const hookStationInfo = () => {
@@ -155,143 +283,6 @@ const hookStationInfo = () => {
     });
 };
 
-const hookTripsCatalog = async () => {
-    const listEl = document.getElementById('trips-list');
-    const templateEl = document.getElementById('trip-card-template');
-    const loadingEl = document.getElementById('trips-loading');
-    const errorEl = document.getElementById('trips-error');
-    const emptyEl = document.getElementById('trips-empty');
-    const regionSelect = document.getElementById('region-filter');
-    const seasonSelect = document.getElementById('season-filter');
-
-    if (!listEl || !templateEl) {
-        return;
-    }
-
-    try {
-        const response = await fetch('/api/trips');
-
-        if (!response.ok) {
-            throw new Error(`Failed to load trips (${response.status})`);
-        }
-
-        const trips = await response.json();
-
-        // Populate the region and season filters.
-        const regions = [...new Set(trips.map((trip) => trip.region))].sort();
-        const seasons = [...new Set(trips.map((trip) => trip.bestSeason))].sort();
-
-        regions.forEach((region) => {
-            const option = document.createElement('option');
-            option.value = region;
-            option.textContent = region.charAt(0).toUpperCase() + region.slice(1);
-            regionSelect.appendChild(option);
-        });
-
-        seasons.forEach((season) => {
-            const option = document.createElement('option');
-            option.value = season;
-            option.textContent = season.charAt(0).toUpperCase() + season.slice(1);
-            seasonSelect.appendChild(option);
-        });
-
-        // Restore filters from the URL if they were previously selected.
-        const params = new URLSearchParams(window.location.search);
-
-        if (regions.includes(params.get('region'))) {
-            regionSelect.value = params.get('region');
-        }
-
-        if (seasons.includes(params.get('season'))) {
-            seasonSelect.value = params.get('season');
-        }
-
-        const renderTrips = () => {
-            const selectedRegion = regionSelect.value;
-            const selectedSeason = seasonSelect.value;
-
-            const filteredTrips = trips.filter((trip) => {
-                const matchesRegion =
-                    selectedRegion === 'all' || trip.region === selectedRegion;
-
-                const matchesSeason =
-                    selectedSeason === 'all' || trip.bestSeason === selectedSeason;
-
-                return matchesRegion && matchesSeason;
-            });
-
-            const fragment = document.createDocumentFragment();
-
-            filteredTrips.forEach((trip) => {
-                const card = templateEl.content.cloneNode(true);
-
-                const cardEl = card.querySelector('.route-card');
-                cardEl.classList.add(trip.region);
-
-                card.querySelector('[data-field="name"]').textContent = trip.name;
-                card.querySelector('[data-field="region"]').textContent = trip.region;
-                card.querySelector('[data-field="start-station"]').textContent =
-                    trip.startStation;
-                card.querySelector('[data-field="end-station"]').textContent =
-                    trip.endStation;
-                card.querySelector('[data-field="duration"]').textContent =
-                    trip.duration;
-                card.querySelector('[data-field="distance"]').textContent =
-                    trip.distance;
-
-                const seasonEl = card.querySelector('[data-field="season"]');
-                seasonEl.textContent = `Best in ${trip.bestSeason}`;
-                seasonEl.classList.add(`season-${trip.bestSeason}`);
-
-                card.querySelector('[data-field="description"]').textContent =
-                    trip.description;
-
-                const highlightsEl = card.querySelector('[data-field="highlights"]');
-
-                trip.highlights.forEach((highlight) => {
-                    const tag = document.createElement('span');
-                    tag.classList.add('highlight-tag');
-                    tag.textContent = highlight;
-                    highlightsEl.appendChild(tag);
-                });
-
-                const detailsLink = card.querySelector('[data-field="details-link"]');
-                detailsLink.href = `/trips/${encodeURIComponent(trip.id)}`;
-
-                fragment.appendChild(card);
-            });
-
-            listEl.replaceChildren(fragment);
-
-            if (emptyEl) {
-                emptyEl.hidden = filteredTrips.length > 0;
-            }
-        };
-
-        // Update the list when a filter changes.
-        regionSelect.addEventListener('change', renderTrips);
-        seasonSelect.addEventListener('change', renderTrips);
-
-        renderTrips();
-
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
-    } catch (error) {
-        console.error('Error loading trips:', error);
-
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
-
-        if (errorEl) {
-            errorEl.hidden = false;
-            errorEl.textContent =
-                'Unable to load trips right now. Please try again in a moment.';
-        }
-    }
-};
-
 const hookBookingsCatalog = async () => {
     const listEl = document.getElementById('bookings-list');
     const templateEl = document.getElementById('booking-card-template');
@@ -327,10 +318,201 @@ const hookBookingsCatalog = async () => {
                 passengersList.appendChild(li);
             });
 
+            const editButton = document.createElement('button');
+            editButton.type = 'button';
+            editButton.textContent = 'Edit';
+            card.firstElementChild.appendChild(editButton);
+
+            editButton.addEventListener('click', async () => {
+                const bookingCard = editButton.parentElement;
+                if (bookingCard.querySelector('.booking-edit-form')) return;
+                const errorEl = document.getElementById('bookings-error');
+                errorEl.hidden = true;
+                editButton.disabled = true;
+
+                let trips, schedules, ticketClasses;
+                try {
+                    [trips, schedules, ticketClasses] = await Promise.all(
+                        ['/api/trips', '/api/bookings/schedules', '/api/ticket-classes']
+                            .map(async (url) => {
+                                const response = await fetch(url);
+                                if (!response.ok) throw new Error(`Could not load ${url}`);
+                                return response.json();
+                            })
+                    );
+                } catch {
+                    errorEl.textContent = 'Could not load booking options. Please try again.';
+                    errorEl.hidden = false;
+                    return;
+                } finally {
+                    editButton.disabled = false;
+                }
+
+                const editForm = document.createElement('form');
+                editForm.className = 'booking-edit-form';
+                const editDialog = document.createElement('dialog');
+                editDialog.className = 'booking-edit-dialog';
+                editDialog.setAttribute('aria-label', 'Edit booking');
+
+                const heading = document.createElement('h2');
+                heading.textContent = 'Edit booking';
+                editDialog.append(heading, editForm);
+
+                const addSelect = (name, labelText) => {
+                    const label = document.createElement('label');
+                    label.textContent = labelText + ' ';
+                    const select = document.createElement('select');
+                    select.name = name;
+                    select.required = true;
+                    label.appendChild(select);
+                    editForm.appendChild(label);
+                    return select;
+                };
+
+                const tripSelect = addSelect('tripId', 'Trip');
+                const scheduleSelect = addSelect('scheduleId', 'Schedule');
+                const daySelect = addSelect('selectedDay', 'Selected day');
+                const ticketClassSelect = addSelect('ticketClass', 'Ticket class');
+
+                const setOptions = (select, options, value) => {
+                    select.replaceChildren(new Option('Choose an option', ''));
+                    for (const [id, label] of options) {
+                        select.add(new Option(label, id));
+                    }
+                    select.value = value;
+                    if (select.selectedIndex === -1) select.value = '';
+                };
+
+                const setSchedules = (value) => {
+                    const options = schedules
+                        .filter((schedule) => schedule.tripId === tripSelect.value)
+                        .map((schedule) => [schedule.id, `${schedule.departureTime} (schedule ${schedule.id})`]);
+                    setOptions(scheduleSelect, options, value);
+                };
+                const setDays = (value) => {
+                    const schedule = schedules.find(({ id }) => String(id) === scheduleSelect.value);
+                    setOptions(daySelect, (schedule?.daysOfWeek ?? []).map((day) => [day, day]), value);
+                };
+                const setClasses = (value) => {
+                    const options = ticketClasses
+                        .filter(({ availableDays }) => availableDays?.includes(daySelect.value))
+                        .map((ticketClass) => [ticketClass.class, ticketClass.name]);
+                    setOptions(ticketClassSelect, options, value);
+                };
+
+                setOptions(tripSelect, trips.map((trip) => [trip.id, trip.name]), booking.tripId);
+                setSchedules(booking.scheduleId);
+                setDays(booking.selectedDay);
+                setClasses(booking.ticketClass);
+
+                tripSelect.addEventListener('change', () => {
+                    setSchedules(scheduleSelect.value);
+                    setDays(daySelect.value);
+                    setClasses(ticketClassSelect.value);
+                });
+                scheduleSelect.addEventListener('change', () => {
+                    setDays(daySelect.value);
+                    setClasses(ticketClassSelect.value);
+                });
+                daySelect.addEventListener('change', () => setClasses(ticketClassSelect.value));
+
+                const saveButton = document.createElement('button');
+                saveButton.type = 'submit';
+                saveButton.textContent = 'Save';
+
+                const cancelButton = document.createElement('button');
+                cancelButton.type = 'button';
+                cancelButton.textContent = 'Cancel';
+                cancelButton.addEventListener('click', () => editDialog.close());
+
+                const actions = document.createElement('div');
+                actions.className = 'booking-edit-actions';
+                actions.append(saveButton, cancelButton);
+                editForm.appendChild(actions);
+
+                editDialog.addEventListener('close', () => editDialog.remove());
+                editDialog.addEventListener('cancel', (event) => {
+                    if (saveButton.disabled) event.preventDefault();
+                });
+
+                const saveMessage = document.createElement('p');
+                saveMessage.setAttribute('role', 'status');
+                editForm.appendChild(saveMessage);
+
+                editForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    if (saveButton.disabled || !ticketClassSelect.value) return;
+                    saveButton.disabled = true;
+                    cancelButton.disabled = true;
+                    saveMessage.textContent = '';
+
+                    try {
+                        const id = encodeURIComponent(booking.id);
+                        const response = await fetch(`/api/bookings/${id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(Object.fromEntries(new FormData(editForm)))
+                        });
+
+                        if (!response.ok) {
+                            const error = await response.json();
+                            saveMessage.textContent = error.message || 'Could not save the booking.';
+                            return;
+                        }
+
+                        editDialog.close();
+                        await hookBookingsCatalog();
+                    } catch {
+                        saveMessage.textContent = 'Could not save the booking.';
+                    } finally {
+                        saveButton.disabled = false;
+                        cancelButton.disabled = false;
+                    }
+                });
+
+                bookingCard.appendChild(editDialog);
+                editDialog.showModal();
+            });
+
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.textContent = 'Delete';
+            deleteButton.className = 'booking-delete-button';
+            card.firstElementChild.appendChild(deleteButton);
+
+            deleteButton.addEventListener('click', async () => {
+                if (!window.confirm(`Delete booking ${booking.id}?`)) return;
+
+                const errorEl = document.getElementById('bookings-error');
+                errorEl.hidden = true;
+                deleteButton.disabled = true;
+
+                try {
+                    const id = encodeURIComponent(booking.id);
+                    const response = await fetch(`/api/bookings/${id}`, {
+                        method: 'DELETE'
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.message || 'Could not delete the booking.');
+                    }
+
+                    await hookBookingsCatalog();
+                } catch (error) {
+                    console.error('Error deleting booking:', error);
+                    errorEl.textContent = 'Could not delete the booking. Please try again.';
+                    errorEl.hidden = false;
+                } finally {
+                    deleteButton.disabled = false;
+                }
+            });
+
             fragment.appendChild(card);
         });
 
         listEl.replaceChildren(fragment);
+        document.getElementById('bookings-error').hidden = true;
         document.getElementById('bookings-loading').hidden = true;
         document.getElementById('bookings-empty').hidden = bookings.length > 0;
 
@@ -355,7 +537,18 @@ const hookUsersAdmin = () => {
     const errorEl = document.getElementById('users-error');
     const emptyEl = document.getElementById('users-empty');
     const tableWrap = document.getElementById('users-table-wrap');
+    const paginationEl = document.getElementById('users-pagination');
+    const prevButton = document.getElementById('users-prev');
+    const nextButton = document.getElementById('users-next');
+    const pageStatusEl = document.getElementById('users-page-status');
+    const filterForm = document.getElementById('users-filters');
+    const filterFields = document.getElementById('users-filter-fields');
+    const searchInput = document.getElementById('users-search');
+    const roleSelect = document.getElementById('users-role-filter');
     const currentUserId = root.dataset.currentUserId;
+    let currentPage = 1;
+    let activeKeyword = '';
+    let activeRole = '';
 
     const setMessage = (element, message) => {
         element.textContent = message;
@@ -433,11 +626,19 @@ const hookUsersAdmin = () => {
             fragment.appendChild(row);
         });
         listEl.replaceChildren(fragment);
+        emptyEl.textContent = activeKeyword || activeRole
+            ? 'No users match your filters.'
+            : 'No registered users were found.';
         emptyEl.hidden = users.length > 0;
         tableWrap.hidden = users.length === 0;
     };
 
-    const loadUsers = async () => {
+    const loadUsers = async (page = currentPage) => {
+        const previousWasDisabled = prevButton.disabled;
+        const nextWasDisabled = nextButton.disabled;
+        prevButton.disabled = true;
+        nextButton.disabled = true;
+        filterFields.disabled = true;
         loadingEl.hidden = false;
         tableWrap.hidden = true;
         emptyEl.hidden = true;
@@ -445,17 +646,37 @@ const hookUsersAdmin = () => {
         setMessage(successEl, '');
 
         try {
-            const response = await fetch('/api/users');
+            const params = new URLSearchParams({ page });
+            if (activeKeyword) params.set('q', activeKeyword);
+            if (activeRole) params.set('role', activeRole);
+            const response = await fetch(`/api/users?${params}`);
             const payload = await readPayload(response);
             if (!response.ok) throw new Error(payload.message || 'Unable to load users.');
-            if (!Array.isArray(payload.users)) throw new Error('The server returned an invalid user list.');
-            renderUsers(payload.users);
+            if (!Array.isArray(payload.data)) throw new Error('The server returned an invalid user list.');
+
+            const { pagination } = payload;
+            if (pagination.totalPages > 0 && page > pagination.totalPages) {
+                if (await loadUsers(pagination.totalPages)) return true;
+                prevButton.disabled = previousWasDisabled;
+                nextButton.disabled = nextWasDisabled;
+                return false;
+            }
+
+            currentPage = pagination.totalPages === 0 ? 1 : pagination.page;
+            pageStatusEl.textContent = `Page ${currentPage} of ${pagination.totalPages}`;
+            prevButton.disabled = !pagination.hasPreviousPage;
+            nextButton.disabled = !pagination.hasNextPage;
+            paginationEl.hidden = pagination.totalPages === 0;
+            renderUsers(payload.data);
             return true;
         } catch (error) {
+            prevButton.disabled = previousWasDisabled;
+            nextButton.disabled = nextWasDisabled;
             setMessage(errorEl, error.message || 'Unable to load users. Please try again.');
             return false;
         } finally {
             loadingEl.hidden = true;
+            filterFields.disabled = false;
         }
     };
 
@@ -501,13 +722,25 @@ const hookUsersAdmin = () => {
         }
     });
 
+    const applyFilters = () => {
+        activeKeyword = searchInput.value.trim();
+        activeRole = roleSelect.value;
+        loadUsers(1);
+    };
+
+    filterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applyFilters();
+    });
+    roleSelect.addEventListener('change', applyFilters);
+    prevButton.addEventListener('click', () => loadUsers(currentPage - 1));
+    nextButton.addEventListener('click', () => loadUsers(currentPage + 1));
     loadUsers();
 };
 
 document.addEventListener('DOMContentLoaded', () => {
     hookTrainsCatalog();
     hookStationInfo();
-    hookTripsCatalog();
     hookBookingsCatalog();
     hookUsersAdmin();
 });

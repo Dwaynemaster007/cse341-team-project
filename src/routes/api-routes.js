@@ -1,4 +1,3 @@
-
 import { Router } from 'express';
 import { trainsApi } from './trains.js';
 
@@ -14,21 +13,29 @@ import {
     deleteTrip
 } from '../controllers/trips.js';
 
-import { getAllBookings as bookingsApi } from '../controllers/bookings.js';
+import {
+    getAllBookings as bookingsApi,
+    updateBooking,
+    deleteBooking,
+    listBookingSchedules
+} from '../controllers/bookings.js';
 
 import {
     getAllTicketClasses,
     getTicketClassesForDay,
 } from '../controllers/ticket-classes.js';
-import { requireApiRole } from '../middleware/auth.js';
-import {
-  getAllUsers,
-  getUserById,
-  updateUser,
-  deleteUser
-} from '../controllers/users.js';
 
-import { requireApiRole } from '../middleware/auth.js';
+import {
+    requireApiLogin,
+    requireApiRole
+} from '../middleware/auth.js';
+
+import {
+    getUsersPage,
+    getUserById,
+    updateUser,
+    deleteUser
+} from '../controllers/users.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -77,6 +84,70 @@ const router = Router();
  *             type: string
  *         description:
  *           type: string
+ *     Pagination:
+ *       type: object
+ *       description: Describes which slice of the results was returned.
+ *       properties:
+ *         page:
+ *           type: integer
+ *           example: 1
+ *         limit:
+ *           type: integer
+ *           example: 10
+ *         totalItems:
+ *           type: integer
+ *           description: Number of records that match the query (not just this page)
+ *           example: 14
+ *         totalPages:
+ *           type: integer
+ *           example: 2
+ *         hasNextPage:
+ *           type: boolean
+ *           example: true
+ *         hasPreviousPage:
+ *           type: boolean
+ *           example: false
+ *     ValidationError:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           example: Invalid query parameters
+ *         errors:
+ *           type: array
+ *           items:
+ *             type: object
+ *             properties:
+ *               field:
+ *                 type: string
+ *               message:
+ *                 type: string
+ *   parameters:
+ *     PageParam:
+ *       in: query
+ *       name: page
+ *       description: Page number to return (starts at 1)
+ *       schema:
+ *         type: integer
+ *         minimum: 1
+ *         default: 1
+ *     LimitParam:
+ *       in: query
+ *       name: limit
+ *       description: Number of records per page (maximum 50)
+ *       schema:
+ *         type: integer
+ *         minimum: 1
+ *         maximum: 50
+ *         default: 10
+ *     OrderParam:
+ *       in: query
+ *       name: order
+ *       description: Sort direction
+ *       schema:
+ *         type: string
+ *         enum: [asc, desc]
+ *         default: asc
  *   responses:
  *     ServerError:
  *       description: Unexpected server or database error
@@ -94,12 +165,79 @@ const router = Router();
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get all trains
+ *     summary: Get, search, filter, and sort paginated trains
+ *     description: Returns trains in pages, with optional search, filtering, and sorting.
  *     tags:
  *       - Trains
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *         description: Page number to retrieve.
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
+ *         description: Number of trains per page.
+ *       - in: query
+ *         name: q
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Search train names and operators (case-insensitive).
+ *       - in: query
+ *         name: type
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - Limited Express
+ *             - Diesel Limited Express
+ *             - Steam Excursion
+ *         description: Filter trains by train type.
+ *       - in: query
+ *         name: powerSource
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - Electric
+ *             - Diesel
+ *             - Steam
+ *         description: Filter trains by power source.
+ *       - in: query
+ *         name: sortBy
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - name
+ *             - maxSpeedKmh
+ *             - capacity
+ *           default: name
+ *         description: Field used to sort the results.
+ *       - in: query
+ *         name: sortOrder
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum:
+ *             - asc
+ *             - desc
+ *           default: asc
+ *         description: Sort direction (ascending or descending).
  *     responses:
  *       200:
- *         description: Trains returned successfully
+ *         description: Filtered and paginated trains returned successfully.
  *         content:
  *           application/json:
  *             schema:
@@ -109,6 +247,17 @@ const router = Router();
  *                   type: array
  *                   items:
  *                     type: object
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     currentPage:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                     totalItems:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
  *             example:
  *               trains:
  *                 - id: series-e353
@@ -118,6 +267,13 @@ const router = Router();
  *                   maxSpeedKmh: 130
  *                   capacity: 360
  *                   powerSource: Electric
+ *               pagination:
+ *                 currentPage: 1
+ *                 limit: 10
+ *                 totalItems: 24
+ *                 totalPages: 3
+ *       400:
+ *         description: Invalid pagination, search, filter, or sorting parameters.
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
@@ -231,18 +387,56 @@ router.get('/api/trains', trainsApi);
  * @openapi
  * /api/trips:
  *   get:
- *     summary: Get all trips
+ *     summary: Get a page of trips
+ *     description: Returns trips 10 at a time by default, sorted by name, with pagination metadata.
  *     tags:
  *       - Trips
+ *     parameters:
+ *       - $ref: '#/components/parameters/PageParam'
+ *       - $ref: '#/components/parameters/LimitParam'
+ *       - in: query
+ *         name: sort
+ *         description: Field to sort by
+ *         schema:
+ *           type: string
+ *           enum: [name, region, bestSeason, distance]
+ *           default: name
+ *       - $ref: '#/components/parameters/OrderParam'
  *     responses:
  *       200:
- *         description: Trips returned successfully
+ *         description: One page of trips. A page past the last one returns an empty data array.
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 $ref: '#/components/schemas/Trip'
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Trip'
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ *                 query:
+ *                   type: object
+ *                   description: The sort that was applied
+ *                   properties:
+ *                     sort:
+ *                       type: string
+ *                       example: name
+ *                     order:
+ *                       type: string
+ *                       example: asc
+ *       400:
+ *         description: Invalid page, limit, sort or order
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ValidationError'
+ *             example:
+ *               message: Invalid query parameters
+ *               errors:
+ *                 - field: limit
+ *                   message: limit must be a whole number between 1 and 50.
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
@@ -359,7 +553,11 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  * @openapi
  * /api/bookings:
  *   get:
- *     summary: Get all bookings
+ *     summary: List bookings visible to the signed-in user
+ *     description: >
+ *       Requires an authenticated session. Admins receive all bookings.
+ *       Other users receive only bookings where a passenger's email matches
+ *       their account email. If no bookings are visible, the response is an empty array.
  *     tags:
  *       - Bookings
  *     responses:
@@ -383,6 +581,14 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *                     lastName: Testy
  *                     email: test@example.com
  *                     phone: "4799999999"
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
  *       500:
  *         description: Failed to retrieve bookings
  *         content:
@@ -392,7 +598,221 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *             example:
  *               message: Failed to fetch bookings
  */
-router.get('/api/bookings', bookingsApi);
+router.get('/api/bookings', requireApiLogin, bookingsApi);
+
+/**
+ * @openapi
+ * /api/bookings/schedules:
+ *   get:
+ *     summary: List the schedules a booking can be moved to
+ *     description: >
+ *       Requires an authenticated session. Returns every schedule's id, trip,
+ *       departure time and operating days, used by the booking admin page to
+ *       build the schedule options when a booking is edited.
+ *     tags:
+ *       - Bookings
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: integer
+ *                   tripId:
+ *                     type: string
+ *                   departureTime:
+ *                     type: string
+ *                   daysOfWeek:
+ *                     type: array
+ *                     items:
+ *                       type: string
+ *             example:
+ *               - id: 1
+ *                 tripId: alpine-panorama
+ *                 departureTime: "08:30"
+ *                 daysOfWeek: [monday, tuesday, wednesday, thursday, friday]
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       500:
+ *         description: Failed to list schedules
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Failed to list booking schedules
+ */
+router.get('/api/bookings/schedules', requireApiLogin, listBookingSchedules);
+
+/**
+ * @openapi
+ * /api/bookings/{id}:
+ *   put:
+ *     summary: Update a booking's trip, schedule, day or ticket class
+ *     description: >
+ *       Requires an authenticated session. Admins can update any booking; other
+ *       users can only update bookings where a passenger's email matches their
+ *       account email. tripId, scheduleId and selectedDay default to the
+ *       booking's current values. The schedule must belong to the trip and run on
+ *       the selected day, and the ticket class must be available on that day.
+ *     tags:
+ *       - Bookings
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The booking's confirmation id
+ *         schema:
+ *           type: string
+ *         example: JRW6GCNMRM
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - ticketClass
+ *             properties:
+ *               ticketClass:
+ *                 type: string
+ *                 example: premium
+ *               tripId:
+ *                 type: string
+ *                 example: alpine-panorama
+ *               scheduleId:
+ *                 type: string
+ *                 description: Numeric schedule id, sent as a string
+ *                 example: "1"
+ *               selectedDay:
+ *                 type: string
+ *                 example: friday
+ *     responses:
+ *       200:
+ *         description: The updated booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *             example:
+ *               id: JRW6GCNMRM
+ *               scheduleId: "1"
+ *               tripId: alpine-panorama
+ *               ticketClass: premium
+ *               selectedDay: friday
+ *       400:
+ *         description: Missing or invalid ticket class, trip, schedule or day
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Ticket class is not available on the selected day
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       403:
+ *         description: The booking does not belong to the signed-in user
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: No booking has this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Booking not found
+ *       409:
+ *         description: The booking changed while it was being edited
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: The booking changed. Reload it and try again.
+ *       500:
+ *         description: Failed to update the booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Failed to update booking
+ *   delete:
+ *     summary: Delete a booking
+ *     description: >
+ *       Requires an authenticated session. Admins can delete any booking; other
+ *       users can only delete bookings where a passenger's email matches their
+ *       account email.
+ *     tags:
+ *       - Bookings
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The booking's confirmation id
+ *         schema:
+ *           type: string
+ *         example: JRW6GCNMRM
+ *     responses:
+ *       204:
+ *         description: Booking deleted (no response body)
+ *       401:
+ *         description: No authenticated session
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       403:
+ *         description: The booking does not belong to the signed-in user
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: No booking has this id
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Booking not found
+ *       500:
+ *         description: Failed to delete the booking
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Failed to delete booking
+ */
+router.put('/api/bookings/:id', requireApiLogin, updateBooking);
+router.delete('/api/bookings/:id', requireApiLogin, deleteBooking);
 
 // ===== FS4: Ticket Classes API =====
 
@@ -530,21 +950,46 @@ router.get("/api/stations/:id", getStationById);
  * @openapi
  * /api/users:
  *   get:
- *     summary: List all registered users
+ *     summary: List registered users by page
  *     tags: [Users]
  *     security:
  *       - SessionCookie: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/PageParam'
+ *       - $ref: '#/components/parameters/LimitParam'
+ *       - in: query
+ *         name: q
+ *         description: Case-insensitive substring search across display name, username, and email. Use 1 to 100 characters after trimming, or omit to skip keyword filtering.
+ *         schema: { type: string, minLength: 1, example: ana }
+ *       - in: query
+ *         name: role
+ *         description: Limit results to users with this role.
+ *         schema: { type: string, enum: [customer, admin] }
  *     responses:
  *       200:
- *         description: Users returned without authentication fields
+ *         description: A page of users sorted by username, without authentication fields
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
- *                 users:
+ *                 data:
  *                   type: array
  *                   items: { $ref: '#/components/schemas/AdminUser' }
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ *                 query:
+ *                   type: object
+ *                   properties:
+ *                     sort: { type: string, example: username }
+ *                     order: { type: string, example: asc }
+ *                     q: { type: string, example: ana }
+ *                     role: { type: string, enum: [customer, admin] }
+ *       400:
+ *         description: Invalid pagination or filter parameters
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ValidationError' }
  *       401:
  *         description: Authentication required
  *         content:
@@ -558,7 +1003,7 @@ router.get("/api/stations/:id", getStationById);
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
-router.get('/api/users', requireApiRole('admin'), getAllUsers);
+router.get('/api/users', requireApiRole('admin'), getUsersPage);
 
 /**
  * @openapi
