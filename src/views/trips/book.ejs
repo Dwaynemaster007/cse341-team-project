@@ -9,6 +9,7 @@
     </div>
 
     <form class="booking-form" method="POST" action="/trips/book">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <input type="hidden" name="scheduleId" value="<%= schedule.id %>">
         <input type="hidden" name="tripId" value="<%= schedule.tripId %>">
 

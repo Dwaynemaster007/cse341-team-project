@@ -13,12 +13,41 @@ const customer = {
   confirmPassword: 'correct-horse-1'
 };
 
-const register = (agent, overrides = {}) => {
-  return agent.post('/register').type('form').send({ ...customer, ...overrides });
+const getCsrfToken = async (agent, path) => {
+  const page = await agent.get(path);
+  const match = page.text.match(
+    /<meta name="csrf-token" content="([^"]+)"/
+  );
+
+  if (!match) {
+    throw new Error(`CSRF token not found on ${path}`);
+  }
+
+  return match[1];
 };
 
-const login = (agent, email = customer.email, password = customer.password) => {
-  return agent.post('/login').type('form').send({ email, password });
+const register = async (agent, overrides = {}) => {
+  const csrfToken = await getCsrfToken(agent, '/register');
+
+  return agent.post('/register')
+    .type('form')
+    .send({
+      ...customer,
+      ...overrides,
+      _csrf: csrfToken
+    });
+};
+
+const login = async (agent, email = customer.email, password = customer.password) => {
+  const csrfToken = await getCsrfToken(agent, '/login');
+
+  return agent.post('/login')
+    .type('form')
+    .send({
+      email,
+      password,
+      _csrf: csrfToken
+    });
 };
 
 beforeEach(async () => {
@@ -28,7 +57,7 @@ beforeEach(async () => {
 
 describe('Registration', () => {
   test('creates a customer account with a hashed password and redirects to login', async () => {
-    const response = await register(request(app));
+    const response = await register(request.agent(app));
 
     expect(response.status).toBe(302);
     expect(response.headers.location).toBe('/login?registered=1');
@@ -40,14 +69,18 @@ describe('Registration', () => {
   });
 
   test('ignores a role sent by the browser', async () => {
-    await register(request(app), { role: 'admin' });
+    const agent = request.agent(app);
+    await register(agent, { role: 'admin' });
 
     const saved = await User.findOne({ email: customer.email }).populate('role');
     expect(saved.role.name).toBe('customer');
   });
 
   test('rejects mismatched passwords with 400 and keeps the typed values', async () => {
-    const response = await register(request(app), { confirmPassword: 'something-else' });
+    const agent = request.agent(app);
+    const response = await register(agent, {
+      confirmPassword: 'something-else'
+    });
 
     expect(response.status).toBe(400);
     expect(response.text).toContain('Passwords do not match.');
@@ -56,8 +89,13 @@ describe('Registration', () => {
   });
 
   test('rejects a duplicate email with 409', async () => {
-    await register(request(app));
-    const response = await register(request(app), { username: 'another.user' });
+    const firstAgent = request.agent(app);
+    await register(firstAgent);
+
+    const secondAgent = request.agent(app);
+    const response = await register(secondAgent, {
+      username: 'another.user'
+    });
 
     expect(response.status).toBe(409);
     expect(response.text).toContain('already exists');
@@ -79,11 +117,17 @@ describe('Login and logout', () => {
     expect(homePage.text).toContain('Sign out (Test Customer)');
     expect(homePage.text).not.toContain('href="/login"');
 
+    const csrfToken = homePage.text.match(
+      /<meta name="csrf-token" content="([^"]+)"/
+    )[1];
+
     // A signed-in customer is sent away from the login page.
     const loginPage = await agent.get('/login');
     expect(loginPage.status).toBe(302);
 
-    const logoutResponse = await agent.post('/logout');
+    const logoutResponse = await agent.post('/logout')
+      .type('form')
+      .send({ _csrf: csrfToken });
     expect(logoutResponse.status).toBe(302);
 
     const afterLogout = await agent.get('/login');
@@ -95,10 +139,21 @@ describe('Login and logout', () => {
   });
 
   test('uses the same 401 message for a wrong password and an unknown email', async () => {
-    await register(request(app));
+    const customerAgent = request.agent(app);
+    await register(customerAgent);
 
-    const wrongPassword = await login(request(app), customer.email, 'wrong-password');
-    const unknownEmail = await login(request(app), 'nobody@example.com', 'whatever-123');
+    const wrongPassword = await login(
+      customerAgent,
+      customer.email,
+      'wrong-password'
+    );
+
+    const unknownAgent = request.agent(app);
+    const unknownEmail = await login(
+      unknownAgent,
+      'nobody@example.com',
+      'whatever-123'
+    );
 
     expect(wrongPassword.status).toBe(401);
     expect(unknownEmail.status).toBe(401);
@@ -113,6 +168,23 @@ describe('Login and logout', () => {
 
     const response = await login(agent);
     expect(response.headers.location).toBe('/admin');
+  });
+
+  test('rejects login when the CSRF token is missing', async () => {
+    const agent = request.agent(app);
+
+    // Establish a session by visiting the login page.
+    await agent.get('/login');
+
+    const response = await agent.post('/login')
+      .type('form')
+      .send({
+        email: customer.email,
+        password: customer.password
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.text).toContain('CSRF');
   });
 });
 
