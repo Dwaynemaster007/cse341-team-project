@@ -541,8 +541,14 @@ const hookUsersAdmin = () => {
     const prevButton = document.getElementById('users-prev');
     const nextButton = document.getElementById('users-next');
     const pageStatusEl = document.getElementById('users-page-status');
+    const filterForm = document.getElementById('users-filters');
+    const filterFields = document.getElementById('users-filter-fields');
+    const searchInput = document.getElementById('users-search');
+    const roleSelect = document.getElementById('users-role-filter');
     const currentUserId = root.dataset.currentUserId;
     let currentPage = 1;
+    let activeKeyword = '';
+    let activeRole = '';
 
     const setMessage = (element, message) => {
         element.textContent = message;
@@ -620,6 +626,9 @@ const hookUsersAdmin = () => {
             fragment.appendChild(row);
         });
         listEl.replaceChildren(fragment);
+        emptyEl.textContent = activeKeyword || activeRole
+            ? 'No users match your filters.'
+            : 'No registered users were found.';
         emptyEl.hidden = users.length > 0;
         tableWrap.hidden = users.length === 0;
     };
@@ -629,6 +638,7 @@ const hookUsersAdmin = () => {
         const nextWasDisabled = nextButton.disabled;
         prevButton.disabled = true;
         nextButton.disabled = true;
+        filterFields.disabled = true;
         loadingEl.hidden = false;
         tableWrap.hidden = true;
         emptyEl.hidden = true;
@@ -637,6 +647,8 @@ const hookUsersAdmin = () => {
 
         try {
             const params = new URLSearchParams({ page });
+            if (activeKeyword) params.set('q', activeKeyword);
+            if (activeRole) params.set('role', activeRole);
             const response = await fetch(`/api/users?${params}`);
             const payload = await readPayload(response);
             if (!response.ok) throw new Error(payload.message || 'Unable to load users.');
@@ -664,6 +676,7 @@ const hookUsersAdmin = () => {
             return false;
         } finally {
             loadingEl.hidden = true;
+            filterFields.disabled = false;
         }
     };
 
@@ -709,6 +722,17 @@ const hookUsersAdmin = () => {
         }
     });
 
+    const applyFilters = () => {
+        activeKeyword = searchInput.value.trim();
+        activeRole = roleSelect.value;
+        loadUsers(1);
+    };
+
+    filterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applyFilters();
+    });
+    roleSelect.addEventListener('change', applyFilters);
     prevButton.addEventListener('click', () => loadUsers(currentPage - 1));
     nextButton.addEventListener('click', () => loadUsers(currentPage + 1));
     loadUsers();

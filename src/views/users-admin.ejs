@@ -9,6 +9,22 @@
         <a class="users-admin__back-link" href="/admin">Back to dashboard</a>
     </header>
 
+    <form id="users-filters" role="search" aria-label="Filter users">
+        <fieldset id="users-filter-fields">
+            <label for="users-search">Search users</label>
+            <input id="users-search" type="search">
+
+            <label for="users-role-filter">Role</label>
+            <select id="users-role-filter">
+                <option value="">All roles</option>
+                <option value="customer">Customer</option>
+                <option value="admin">Admin</option>
+            </select>
+
+            <button type="submit">Search</button>
+        </fieldset>
+    </form>
+
     <p id="users-loading" class="users-admin__notice" role="status">Loading users...</p>
     <p id="users-success" class="users-admin__notice users-admin__notice--success" role="status" hidden></p>
     <p id="users-error" class="users-admin__notice users-admin__notice--error" role="alert" hidden></p>
