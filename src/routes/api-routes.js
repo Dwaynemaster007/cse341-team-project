@@ -18,7 +18,7 @@ import {
 } from '../controllers/ticket-classes.js';
 import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 import {
-  getAllUsers,
+  getUsersPage,
   getUserById,
   updateUser,
   deleteUser
@@ -822,21 +822,36 @@ router.get("/api/stations/:id", getStationById);
  * @openapi
  * /api/users:
  *   get:
- *     summary: List all registered users
+ *     summary: List registered users by page
  *     tags: [Users]
  *     security:
  *       - SessionCookie: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/PageParam'
+ *       - $ref: '#/components/parameters/LimitParam'
  *     responses:
  *       200:
- *         description: Users returned without authentication fields
+ *         description: A page of users sorted by username, without authentication fields
  *         content:
  *           application/json:
  *             schema:
  *               type: object
  *               properties:
- *                 users:
+ *                 data:
  *                   type: array
  *                   items: { $ref: '#/components/schemas/AdminUser' }
+ *                 pagination:
+ *                   $ref: '#/components/schemas/Pagination'
+ *                 query:
+ *                   type: object
+ *                   properties:
+ *                     sort: { type: string, example: username }
+ *                     order: { type: string, example: asc }
+ *       400:
+ *         description: Invalid pagination parameters
+ *         content:
+ *           application/json:
+ *             schema: { $ref: '#/components/schemas/ValidationError' }
  *       401:
  *         description: Authentication required
  *         content:
@@ -850,7 +865,7 @@ router.get("/api/stations/:id", getStationById);
  *       500:
  *         $ref: '#/components/responses/ServerError'
  */
-router.get('/api/users', requireApiRole('admin'), getAllUsers);
+router.get('/api/users', requireApiRole('admin'), getUsersPage);
 
 /**
  * @openapi

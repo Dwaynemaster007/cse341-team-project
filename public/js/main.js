@@ -537,7 +537,12 @@ const hookUsersAdmin = () => {
     const errorEl = document.getElementById('users-error');
     const emptyEl = document.getElementById('users-empty');
     const tableWrap = document.getElementById('users-table-wrap');
+    const paginationEl = document.getElementById('users-pagination');
+    const prevButton = document.getElementById('users-prev');
+    const nextButton = document.getElementById('users-next');
+    const pageStatusEl = document.getElementById('users-page-status');
     const currentUserId = root.dataset.currentUserId;
+    let currentPage = 1;
 
     const setMessage = (element, message) => {
         element.textContent = message;
@@ -619,7 +624,11 @@ const hookUsersAdmin = () => {
         tableWrap.hidden = users.length === 0;
     };
 
-    const loadUsers = async () => {
+    const loadUsers = async (page = currentPage) => {
+        const previousWasDisabled = prevButton.disabled;
+        const nextWasDisabled = nextButton.disabled;
+        prevButton.disabled = true;
+        nextButton.disabled = true;
         loadingEl.hidden = false;
         tableWrap.hidden = true;
         emptyEl.hidden = true;
@@ -627,13 +636,30 @@ const hookUsersAdmin = () => {
         setMessage(successEl, '');
 
         try {
-            const response = await fetch('/api/users');
+            const params = new URLSearchParams({ page });
+            const response = await fetch(`/api/users?${params}`);
             const payload = await readPayload(response);
             if (!response.ok) throw new Error(payload.message || 'Unable to load users.');
-            if (!Array.isArray(payload.users)) throw new Error('The server returned an invalid user list.');
-            renderUsers(payload.users);
+            if (!Array.isArray(payload.data)) throw new Error('The server returned an invalid user list.');
+
+            const { pagination } = payload;
+            if (pagination.totalPages > 0 && page > pagination.totalPages) {
+                if (await loadUsers(pagination.totalPages)) return true;
+                prevButton.disabled = previousWasDisabled;
+                nextButton.disabled = nextWasDisabled;
+                return false;
+            }
+
+            currentPage = pagination.totalPages === 0 ? 1 : pagination.page;
+            pageStatusEl.textContent = `Page ${currentPage} of ${pagination.totalPages}`;
+            prevButton.disabled = !pagination.hasPreviousPage;
+            nextButton.disabled = !pagination.hasNextPage;
+            paginationEl.hidden = pagination.totalPages === 0;
+            renderUsers(payload.data);
             return true;
         } catch (error) {
+            prevButton.disabled = previousWasDisabled;
+            nextButton.disabled = nextWasDisabled;
             setMessage(errorEl, error.message || 'Unable to load users. Please try again.');
             return false;
         } finally {
@@ -683,6 +709,8 @@ const hookUsersAdmin = () => {
         }
     });
 
+    prevButton.addEventListener('click', () => loadUsers(currentPage - 1));
+    nextButton.addEventListener('click', () => loadUsers(currentPage + 1));
     loadUsers();
 };
 
