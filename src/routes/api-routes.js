@@ -557,7 +557,22 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *     description: >
  *       Requires an authenticated session. Admins receive all bookings.
  *       Other users receive only bookings where a passenger's email matches
- *       their account email. If no bookings are visible, the response is an empty array.
+ *       their account email. Results are sorted newest first and paged with a
+ *       default page size of 10.
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *           default: 10
  *     tags:
  *       - Bookings
  *     responses:
@@ -566,21 +581,55 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *         content:
  *           application/json:
  *             schema:
- *               type: array
- *               items:
- *                 type: object
+ *               type: object
+ *               properties:
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 meta:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                     totalItems:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
+ *                     sort:
+ *                       type: string
+ *                       example: createdAt
+ *                     order:
+ *                       type: string
+ *                       example: desc
  *             example:
- *               - id: JRW6GCNMRM
- *                 createdAt: "2026-11-16T18:57:21.317Z"
- *                 scheduleId: "1"
- *                 tripId: alpine-panorama
- *                 ticketClass: standard
- *                 selectedDay: friday
- *                 passengers:
- *                   - firstName: Test
- *                     lastName: Testy
- *                     email: test@example.com
- *                     phone: "4799999999"
+ *               data:
+ *                 - id: JRW6GCNMRM
+ *                   createdAt: "2026-11-16T18:57:21.317Z"
+ *                   scheduleId: "1"
+ *                   tripId: alpine-panorama
+ *                   ticketClass: standard
+ *                   selectedDay: friday
+ *                   passengers:
+ *                     - firstName: Test
+ *                       lastName: Testy
+ *                       email: test@example.com
+ *                       phone: "4799999999"
+ *               meta:
+ *                 page: 1
+ *                 limit: 10
+ *                 totalItems: 1
+ *                 totalPages: 1
+ *                 sort: createdAt
+ *                 order: desc
+ *       400:
+ *         description: Invalid page or limit
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
  *       401:
  *         description: No authenticated session
  *         content:

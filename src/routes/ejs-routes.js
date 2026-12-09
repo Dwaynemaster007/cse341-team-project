@@ -44,7 +44,8 @@ router.get('/trips/:tripId', tripDetailsPage);
 router.get('/trips/booking/:scheduleId', bookingPage);
 router.post('/trips/book', processBookingRequest);
 router.get('/trips/confirmation/:confirmationId', confirmationPage);
-router.get('/bookings-admin', requirePageLogin, bookingsAdminPage);
+router.get('/bookings', requirePageRole('admin'), bookingsAdminPage);
+router.get('/bookings-admin', requirePageRole('admin'), bookingsAdminPage);
 
 // ===== FS4: Ticket Classes pages =====
 
