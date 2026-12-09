@@ -61,8 +61,13 @@ router.post('/login', login);
 router.post('/logout', logout);
 
 // ===== FS2: User Dashboard =====
-router.get('/dashboard', requirePageLogin, userDashboardPage);
+router.get('/dashboard', requirePageLogin, (req, res, next) => {
+    if (req.user.role === 'admin') {
+        return res.redirect('/admin');
+    }
 
+    return next();
+}, userDashboardPage);
 // ===== Admin pages (admin role required) =====
 router.get('/admin', requirePageRole('admin'), adminDashboardPage);
 router.get('/admin/trips', requirePageRole('admin'), tripsAdminPage);

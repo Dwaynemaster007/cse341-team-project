@@ -176,8 +176,9 @@ const login = async (req, res, next) => {
         const passwordMatches = user
             ? await verifyPassword(password, user.passwordHash)
             : false;
-
+        // Use the same error message for both cases to prevent account enumeration.
         if (!user || !passwordMatches) {
+       
             return renderForm(
                 res,
                 'auth/login',
@@ -187,8 +188,8 @@ const login = async (req, res, next) => {
                 { email }
             );
         }
-
-        await regenerateSession(req);
+    // Regenerate the session ID after authentication to prevent session fixation.
+    await regenerateSession(req);
 
         req.session.user = {
             id: user._id.toString(),

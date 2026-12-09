@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { trainsApi } from './trains.js';
 
+
 import {
     getAllStations,
     getStationById,
@@ -15,6 +16,7 @@ import {
 
 import {
     getAllBookings as bookingsApi,
+    getMyBookings,
     updateBooking,
     deleteBooking,
     listBookingSchedules

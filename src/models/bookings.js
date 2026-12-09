@@ -1,4 +1,4 @@
-import booking from "./schemas/bookings.js";
+﻿import booking from "./schemas/bookings.js";
 
 export function passengerEmailPattern(email) {
   // Match legacy bookings saved before passenger emails were normalized.
@@ -19,14 +19,9 @@ export async function createBooking(data) {
 }
 
 export async function getBookingsByPassengerEmail(email) {
-  const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const emailPattern = new RegExp(`^${escapedEmail}$`, 'i');
-
   return booking.find({
-    'passengers.email': emailPattern
+    'passengers.email': passengerEmailPattern(email)
   }).lean();
-}
-  return booking.find({ 'passengers.email': passengerEmailPattern(email) }).lean();
 }
 
 export async function updateBookingById(id, changes, user, currentDay) {
