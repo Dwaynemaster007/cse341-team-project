@@ -18,9 +18,24 @@ const createAccount = async ({ displayName, username, email, roleName = 'custome
     });
 };
 
+const getCsrfToken = async (agent, path) => {
+  const page = await agent.get(path);
+  const match = page.text.match(
+    /<meta name="csrf-token" content="([^"]+)"/
+  );
+
+  if (!match) {
+    throw new Error(`CSRF token not found on ${path}`);
+  }
+
+  return match[1];
+};
+
 const signIn = async (email) => {
     const agent = request.agent(app);
-    await agent.post('/login').type('form').send({ email, password: PASSWORD });
+    const csrfToken = await getCsrfToken(agent, '/login');
+    const response = await agent.post('/login').type('form').send({ email, password: PASSWORD, _csrf: csrfToken });
+    expect(response.status).toBe(302);
     return agent;
 };
 
@@ -30,6 +45,8 @@ describe('Protected user administration', () => {
     let otherCustomer;
     let adminAgent;
     let customerAgent;
+    let adminCsrfToken;
+    let customerCsrfToken;
 
     beforeEach(async () => {
         await User.syncIndexes();
@@ -51,6 +68,8 @@ describe('Protected user administration', () => {
         });
         adminAgent = await signIn(admin.email);
         customerAgent = await signIn(customer.email);
+        adminCsrfToken = await getCsrfToken(adminAgent, '/admin');
+        customerCsrfToken = await getCsrfToken(customerAgent, '/');
     });
 
     test('redirects signed-out visitors and denies customers on the admin page', async () => {
@@ -84,8 +103,8 @@ describe('Protected user administration', () => {
         const customerGet = await customerAgent.get(`/api/users/${customer._id}`);
         const customerUpdate = await customerAgent.patch(`/api/users/${customer._id}`).send({
             displayName: 'Changed'
-        });
-        const customerDelete = await customerAgent.delete(`/api/users/${otherCustomer._id}`);
+        }).set('X-CSRF-Token', customerCsrfToken);
+        const customerDelete = await customerAgent.delete(`/api/users/${otherCustomer._id}`).set('X-CSRF-Token', customerCsrfToken);
 
         expect(signedOut.status).toBe(401);
         expect(signedOut.body).toEqual({ message: 'Authentication required' });
@@ -120,19 +139,19 @@ describe('Protected user administration', () => {
             username: 'updated.customer',
             email: 'updated@example.com',
             role: 'admin'
-        });
+        }).set('X-CSRF-Token', adminCsrfToken);
         const duplicateUsername = await adminAgent.patch(`/api/users/${customer._id}`).send({
             username: otherCustomer.username
-        });
+        }).set('X-CSRF-Token', adminCsrfToken);
         const duplicateEmail = await adminAgent.patch(`/api/users/${customer._id}`).send({
             email: otherCustomer.email
-        });
+        }).set('X-CSRF-Token', adminCsrfToken);
         const invalidEmail = await adminAgent.patch(`/api/users/${customer._id}`).send({
             email: 'not-an-email'
-        });
+        }).set('X-CSRF-Token', adminCsrfToken);
         const attemptedPasswordChange = await adminAgent.patch(`/api/users/${customer._id}`).send({
             passwordHash: 'plaintext'
-        });
+        }).set('X-CSRF-Token', adminCsrfToken);
 
         expect(updated.status).toBe(200);
         expect(updated.body).toMatchObject({
@@ -151,8 +170,8 @@ describe('Protected user administration', () => {
     test('prevents administrators from removing their own admin role or deleting their account', async () => {
         const roleChange = await adminAgent.patch(`/api/users/${admin._id}`).send({
             role: 'customer'
-        });
-        const deletion = await adminAgent.delete(`/api/users/${admin._id}`);
+        }).set('X-CSRF-Token', adminCsrfToken);
+        const deletion = await adminAgent.delete(`/api/users/${admin._id}`).set('X-CSRF-Token', adminCsrfToken);
 
         expect(roleChange.status).toBe(403);
         expect(deletion.status).toBe(403);
@@ -160,9 +179,9 @@ describe('Protected user administration', () => {
     });
 
     test('allows an administrator to delete another user and reports missing users', async () => {
-        const deleted = await adminAgent.delete(`/api/users/${customer._id}`);
-        const missing = await adminAgent.delete(`/api/users/${customer._id}`);
-        const invalid = await adminAgent.delete('/api/users/invalid');
+        const deleted = await adminAgent.delete(`/api/users/${customer._id}`).set('X-CSRF-Token', adminCsrfToken);
+        const missing = await adminAgent.delete(`/api/users/${customer._id}`).set('X-CSRF-Token', adminCsrfToken);
+        const invalid = await adminAgent.delete('/api/users/invalid').set('X-CSRF-Token', adminCsrfToken);
 
         expect(deleted.status).toBe(200);
         expect(deleted.body).toEqual({ message: 'User deleted successfully' });
