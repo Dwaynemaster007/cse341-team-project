@@ -39,39 +39,39 @@ const signIn = async (email) => {
     return agent;
 };
 
-describe('Protected user administration', () => {
-    let admin;
-    let customer;
-    let otherCustomer;
-    let adminAgent;
-    let customerAgent;
-    let adminCsrfToken;
-    let customerCsrfToken;
+let admin;
+let customer;
+let otherCustomer;
+let adminAgent;
+let customerAgent;
+let adminCsrfToken;
+let customerCsrfToken;
 
-    beforeEach(async () => {
-        await User.syncIndexes();
-        admin = await createAccount({
-            displayName: 'Admin User',
-            username: 'admin.user',
-            email: 'admin@example.com',
-            roleName: 'admin'
-        });
-        customer = await createAccount({
-            displayName: 'Customer One',
-            username: 'customer.one',
-            email: 'customer@example.com'
-        });
-        otherCustomer = await createAccount({
-            displayName: 'Customer Two',
-            username: 'customer.two',
-            email: 'other@example.com'
-        });
-        adminAgent = await signIn(admin.email);
-        customerAgent = await signIn(customer.email);
-        adminCsrfToken = await getCsrfToken(adminAgent, '/admin');
-        customerCsrfToken = await getCsrfToken(customerAgent, '/');
+beforeEach(async () => {
+    await User.syncIndexes();
+    admin = await createAccount({
+        displayName: 'Admin User',
+        username: 'admin.user',
+        email: 'admin@example.com',
+        roleName: 'admin'
     });
+    customer = await createAccount({
+        displayName: 'Customer One',
+        username: 'customer.one',
+        email: 'customer@example.com'
+    });
+    otherCustomer = await createAccount({
+        displayName: 'Customer Two',
+        username: 'customer.two',
+        email: 'other@example.com'
+    });
+    adminAgent = await signIn(admin.email);
+    customerAgent = await signIn(customer.email);
+    adminCsrfToken = await getCsrfToken(adminAgent, '/admin');
+    customerCsrfToken = await getCsrfToken(customerAgent, '/');
+});
 
+describe('Protected user administration', () => {
     test('redirects signed-out visitors and denies customers on the admin page', async () => {
         const signedOut = await request(app).get('/users-admin');
         const customerPage = await customerAgent.get('/users-admin');
@@ -82,57 +82,102 @@ describe('Protected user administration', () => {
         expect(customerPage.text).toContain('Access Denied');
     });
 
-    test('allows administrators to load the page and lists only public user fields', async () => {
+    test('allows administrators to load the user administration page', async () => {
         const page = await adminAgent.get('/users-admin');
-        const response = await adminAgent.get('/api/users');
 
         expect(page.status).toBe(200);
         expect(page.text).toContain('User Administration');
         expect(page.text).toContain('users-table-wrap');
+    });
+
+});
+
+describe('GET /api/users', () => {
+    test('rejects unauthenticated requests to list users', async () => {
+        const signedOut = await request(app).get('/api/users');
+
+        expect(signedOut.status).toBe(401);
+        expect(signedOut.body).toEqual({ message: 'Authentication required' });
+    });
+    test('prevents customers from listing users', async () => {
+        const customerList = await customerAgent.get('/api/users');
+
+        expect(customerList.status).toBe(403);
+        expect(customerList.body).toEqual({ message: 'Forbidden' });
+    });
+
+
+    test('returns a list of users without private authentication fields', async () => {
+        const response = await adminAgent.get('/api/users');
+
         expect(response.status).toBe(200);
         expect(response.body.data).toHaveLength(3);
-        expect(response.body.data[0]).toHaveProperty('role');
+        response.body.data.forEach((user) => {
+            expect(Object.keys(user).sort()).toEqual([
+                'displayName', 'email', 'id', 'role', 'username'
+            ]);
+        });
         expect(response.body.pagination).toMatchObject({ page: 1, limit: 10, totalItems: 3 });
         expect(response.body.query).toEqual({ sort: 'username', order: 'asc' });
         expect(JSON.stringify(response.body)).not.toMatch(/password(Hash)?/i);
     });
+});
 
-    test('requires an administrator for all user API operations', async () => {
-        const signedOut = await request(app).get('/api/users');
-        const customerList = await customerAgent.get('/api/users');
+describe('GET /api/users/:id', () => {
+    test('prevents customers from retrieving individual users', async () => {
         const customerGet = await customerAgent.get(`/api/users/${customer._id}`);
-        const customerUpdate = await customerAgent.patch(`/api/users/${customer._id}`).send({
-            displayName: 'Changed'
-        }).set('X-CSRF-Token', customerCsrfToken);
-        const customerDelete = await customerAgent.delete(`/api/users/${otherCustomer._id}`).set('X-CSRF-Token', customerCsrfToken);
 
-        expect(signedOut.status).toBe(401);
-        expect(signedOut.body).toEqual({ message: 'Authentication required' });
-        expect(customerList.status).toBe(403);
         expect(customerGet.status).toBe(403);
-        expect(customerUpdate.status).toBe(403);
-        expect(customerDelete.status).toBe(403);
-        expect(customerList.body).toEqual({ message: 'Forbidden' });
     });
 
-    test('retrieves a user and returns 400 or 404 for invalid or missing IDs', async () => {
-        const retrieved = await adminAgent.get(`/api/users/${customer._id}`);
-        const invalid = await adminAgent.get('/api/users/not-an-object-id');
-        const missing = await adminAgent.get('/api/users/507f1f77bcf86cd799439011');
+    test('retrieves an existing user without private authentication fields', async () => {
+        const response = await adminAgent.get(`/api/users/${customer._id}`);
 
-        expect(retrieved.status).toBe(200);
-        expect(retrieved.body).toMatchObject({
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({
             id: customer._id.toString(),
             displayName: customer.displayName,
             username: customer.username,
             email: customer.email,
             role: 'customer'
         });
-        expect(JSON.stringify(retrieved.body)).not.toMatch(/password(Hash)?/i);
-        expect(invalid.status).toBe(400);
-        expect(missing.status).toBe(404);
+        expect(JSON.stringify(response.body)).not.toMatch(/password(Hash)?/i);
     });
 
+    test('rejects an invalid user ID', async () => {
+        const response = await adminAgent.get('/api/users/not-an-object-id');
+
+        expect(response.status).toBe(400);
+    });
+
+    test('returns 404 for a nonexistent user', async () => {
+        const response = await adminAgent.get('/api/users/507f1f77bcf86cd799439011');
+
+        expect(response.status).toBe(404);
+    });
+    test('rejects unauthenticated requests to retrieve a user', async () => {
+        const signedOut = await request(app).get(`/api/users/${customer._id}`);
+
+        expect(signedOut.status).toBe(401);
+        expect(signedOut.body).toEqual({ message: 'Authentication required' });
+    });
+
+
+});
+
+describe('User write operations', () => {
+    test('prevents customers from updating users', async () => {
+        const customerUpdate = await customerAgent.patch(`/api/users/${customer._id}`).send({
+            displayName: 'Changed'
+        }).set('X-CSRF-Token', customerCsrfToken);
+
+        expect(customerUpdate.status).toBe(403);
+    });
+    test('prevents customers from deleting users', async () => {
+        const customerDelete = await customerAgent.delete(`/api/users/${otherCustomer._id}`).set('X-CSRF-Token', customerCsrfToken);
+
+        expect(customerDelete.status).toBe(403);
+    });
     test('updates permitted profile fields and role, but rejects invalid and duplicate data', async () => {
         const updated = await adminAgent.put(`/api/users/${customer._id}`).send({
             displayName: 'Updated Customer',
@@ -190,3 +235,4 @@ describe('Protected user administration', () => {
         expect(invalid.status).toBe(400);
     });
 });
+
