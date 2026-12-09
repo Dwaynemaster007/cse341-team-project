@@ -318,10 +318,201 @@ const hookBookingsCatalog = async () => {
                 passengersList.appendChild(li);
             });
 
+            const editButton = document.createElement('button');
+            editButton.type = 'button';
+            editButton.textContent = 'Edit';
+            card.firstElementChild.appendChild(editButton);
+
+            editButton.addEventListener('click', async () => {
+                const bookingCard = editButton.parentElement;
+                if (bookingCard.querySelector('.booking-edit-form')) return;
+                const errorEl = document.getElementById('bookings-error');
+                errorEl.hidden = true;
+                editButton.disabled = true;
+
+                let trips, schedules, ticketClasses;
+                try {
+                    [trips, schedules, ticketClasses] = await Promise.all(
+                        ['/api/trips', '/api/bookings/schedules', '/api/ticket-classes']
+                            .map(async (url) => {
+                                const response = await fetch(url);
+                                if (!response.ok) throw new Error(`Could not load ${url}`);
+                                return response.json();
+                            })
+                    );
+                } catch {
+                    errorEl.textContent = 'Could not load booking options. Please try again.';
+                    errorEl.hidden = false;
+                    return;
+                } finally {
+                    editButton.disabled = false;
+                }
+
+                const editForm = document.createElement('form');
+                editForm.className = 'booking-edit-form';
+                const editDialog = document.createElement('dialog');
+                editDialog.className = 'booking-edit-dialog';
+                editDialog.setAttribute('aria-label', 'Edit booking');
+
+                const heading = document.createElement('h2');
+                heading.textContent = 'Edit booking';
+                editDialog.append(heading, editForm);
+
+                const addSelect = (name, labelText) => {
+                    const label = document.createElement('label');
+                    label.textContent = labelText + ' ';
+                    const select = document.createElement('select');
+                    select.name = name;
+                    select.required = true;
+                    label.appendChild(select);
+                    editForm.appendChild(label);
+                    return select;
+                };
+
+                const tripSelect = addSelect('tripId', 'Trip');
+                const scheduleSelect = addSelect('scheduleId', 'Schedule');
+                const daySelect = addSelect('selectedDay', 'Selected day');
+                const ticketClassSelect = addSelect('ticketClass', 'Ticket class');
+
+                const setOptions = (select, options, value) => {
+                    select.replaceChildren(new Option('Choose an option', ''));
+                    for (const [id, label] of options) {
+                        select.add(new Option(label, id));
+                    }
+                    select.value = value;
+                    if (select.selectedIndex === -1) select.value = '';
+                };
+
+                const setSchedules = (value) => {
+                    const options = schedules
+                        .filter((schedule) => schedule.tripId === tripSelect.value)
+                        .map((schedule) => [schedule.id, `${schedule.departureTime} (schedule ${schedule.id})`]);
+                    setOptions(scheduleSelect, options, value);
+                };
+                const setDays = (value) => {
+                    const schedule = schedules.find(({ id }) => String(id) === scheduleSelect.value);
+                    setOptions(daySelect, (schedule?.daysOfWeek ?? []).map((day) => [day, day]), value);
+                };
+                const setClasses = (value) => {
+                    const options = ticketClasses
+                        .filter(({ availableDays }) => availableDays?.includes(daySelect.value))
+                        .map((ticketClass) => [ticketClass.class, ticketClass.name]);
+                    setOptions(ticketClassSelect, options, value);
+                };
+
+                setOptions(tripSelect, trips.map((trip) => [trip.id, trip.name]), booking.tripId);
+                setSchedules(booking.scheduleId);
+                setDays(booking.selectedDay);
+                setClasses(booking.ticketClass);
+
+                tripSelect.addEventListener('change', () => {
+                    setSchedules(scheduleSelect.value);
+                    setDays(daySelect.value);
+                    setClasses(ticketClassSelect.value);
+                });
+                scheduleSelect.addEventListener('change', () => {
+                    setDays(daySelect.value);
+                    setClasses(ticketClassSelect.value);
+                });
+                daySelect.addEventListener('change', () => setClasses(ticketClassSelect.value));
+
+                const saveButton = document.createElement('button');
+                saveButton.type = 'submit';
+                saveButton.textContent = 'Save';
+
+                const cancelButton = document.createElement('button');
+                cancelButton.type = 'button';
+                cancelButton.textContent = 'Cancel';
+                cancelButton.addEventListener('click', () => editDialog.close());
+
+                const actions = document.createElement('div');
+                actions.className = 'booking-edit-actions';
+                actions.append(saveButton, cancelButton);
+                editForm.appendChild(actions);
+
+                editDialog.addEventListener('close', () => editDialog.remove());
+                editDialog.addEventListener('cancel', (event) => {
+                    if (saveButton.disabled) event.preventDefault();
+                });
+
+                const saveMessage = document.createElement('p');
+                saveMessage.setAttribute('role', 'status');
+                editForm.appendChild(saveMessage);
+
+                editForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    if (saveButton.disabled || !ticketClassSelect.value) return;
+                    saveButton.disabled = true;
+                    cancelButton.disabled = true;
+                    saveMessage.textContent = '';
+
+                    try {
+                        const id = encodeURIComponent(booking.id);
+                        const response = await fetch(`/api/bookings/${id}`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(Object.fromEntries(new FormData(editForm)))
+                        });
+
+                        if (!response.ok) {
+                            const error = await response.json();
+                            saveMessage.textContent = error.message || 'Could not save the booking.';
+                            return;
+                        }
+
+                        editDialog.close();
+                        await hookBookingsCatalog();
+                    } catch {
+                        saveMessage.textContent = 'Could not save the booking.';
+                    } finally {
+                        saveButton.disabled = false;
+                        cancelButton.disabled = false;
+                    }
+                });
+
+                bookingCard.appendChild(editDialog);
+                editDialog.showModal();
+            });
+
+            const deleteButton = document.createElement('button');
+            deleteButton.type = 'button';
+            deleteButton.textContent = 'Delete';
+            deleteButton.className = 'booking-delete-button';
+            card.firstElementChild.appendChild(deleteButton);
+
+            deleteButton.addEventListener('click', async () => {
+                if (!window.confirm(`Delete booking ${booking.id}?`)) return;
+
+                const errorEl = document.getElementById('bookings-error');
+                errorEl.hidden = true;
+                deleteButton.disabled = true;
+
+                try {
+                    const id = encodeURIComponent(booking.id);
+                    const response = await fetch(`/api/bookings/${id}`, {
+                        method: 'DELETE'
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(error.message || 'Could not delete the booking.');
+                    }
+
+                    await hookBookingsCatalog();
+                } catch (error) {
+                    console.error('Error deleting booking:', error);
+                    errorEl.textContent = 'Could not delete the booking. Please try again.';
+                    errorEl.hidden = false;
+                } finally {
+                    deleteButton.disabled = false;
+                }
+            });
+
             fragment.appendChild(card);
         });
 
         listEl.replaceChildren(fragment);
+        document.getElementById('bookings-error').hidden = true;
         document.getElementById('bookings-loading').hidden = true;
         document.getElementById('bookings-empty').hidden = bookings.length > 0;
 
@@ -346,7 +537,18 @@ const hookUsersAdmin = () => {
     const errorEl = document.getElementById('users-error');
     const emptyEl = document.getElementById('users-empty');
     const tableWrap = document.getElementById('users-table-wrap');
+    const paginationEl = document.getElementById('users-pagination');
+    const prevButton = document.getElementById('users-prev');
+    const nextButton = document.getElementById('users-next');
+    const pageStatusEl = document.getElementById('users-page-status');
+    const filterForm = document.getElementById('users-filters');
+    const filterFields = document.getElementById('users-filter-fields');
+    const searchInput = document.getElementById('users-search');
+    const roleSelect = document.getElementById('users-role-filter');
     const currentUserId = root.dataset.currentUserId;
+    let currentPage = 1;
+    let activeKeyword = '';
+    let activeRole = '';
 
     const setMessage = (element, message) => {
         element.textContent = message;
@@ -424,11 +626,19 @@ const hookUsersAdmin = () => {
             fragment.appendChild(row);
         });
         listEl.replaceChildren(fragment);
+        emptyEl.textContent = activeKeyword || activeRole
+            ? 'No users match your filters.'
+            : 'No registered users were found.';
         emptyEl.hidden = users.length > 0;
         tableWrap.hidden = users.length === 0;
     };
 
-    const loadUsers = async () => {
+    const loadUsers = async (page = currentPage) => {
+        const previousWasDisabled = prevButton.disabled;
+        const nextWasDisabled = nextButton.disabled;
+        prevButton.disabled = true;
+        nextButton.disabled = true;
+        filterFields.disabled = true;
         loadingEl.hidden = false;
         tableWrap.hidden = true;
         emptyEl.hidden = true;
@@ -436,17 +646,37 @@ const hookUsersAdmin = () => {
         setMessage(successEl, '');
 
         try {
-            const response = await fetch('/api/users');
+            const params = new URLSearchParams({ page });
+            if (activeKeyword) params.set('q', activeKeyword);
+            if (activeRole) params.set('role', activeRole);
+            const response = await fetch(`/api/users?${params}`);
             const payload = await readPayload(response);
             if (!response.ok) throw new Error(payload.message || 'Unable to load users.');
-            if (!Array.isArray(payload.users)) throw new Error('The server returned an invalid user list.');
-            renderUsers(payload.users);
+            if (!Array.isArray(payload.data)) throw new Error('The server returned an invalid user list.');
+
+            const { pagination } = payload;
+            if (pagination.totalPages > 0 && page > pagination.totalPages) {
+                if (await loadUsers(pagination.totalPages)) return true;
+                prevButton.disabled = previousWasDisabled;
+                nextButton.disabled = nextWasDisabled;
+                return false;
+            }
+
+            currentPage = pagination.totalPages === 0 ? 1 : pagination.page;
+            pageStatusEl.textContent = `Page ${currentPage} of ${pagination.totalPages}`;
+            prevButton.disabled = !pagination.hasPreviousPage;
+            nextButton.disabled = !pagination.hasNextPage;
+            paginationEl.hidden = pagination.totalPages === 0;
+            renderUsers(payload.data);
             return true;
         } catch (error) {
+            prevButton.disabled = previousWasDisabled;
+            nextButton.disabled = nextWasDisabled;
             setMessage(errorEl, error.message || 'Unable to load users. Please try again.');
             return false;
         } finally {
             loadingEl.hidden = true;
+            filterFields.disabled = false;
         }
     };
 
@@ -492,6 +722,19 @@ const hookUsersAdmin = () => {
         }
     });
 
+    const applyFilters = () => {
+        activeKeyword = searchInput.value.trim();
+        activeRole = roleSelect.value;
+        loadUsers(1);
+    };
+
+    filterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        applyFilters();
+    });
+    roleSelect.addEventListener('change', applyFilters);
+    prevButton.addEventListener('click', () => loadUsers(currentPage - 1));
+    nextButton.addEventListener('click', () => loadUsers(currentPage + 1));
     loadUsers();
 };
 
