@@ -5,6 +5,28 @@
     <p>View and manage bookings across the Kizuna Rail network.</p>
 </section>
 
+<section class="bookings-filters" aria-label="Filter bookings">
+    <form id="bookings-filter-form" class="filters-form">
+        <label for="filter-ticket-class">Ticket Class</label>
+        <select id="filter-ticket-class" name="ticketClass">
+            <option value="">All Classes</option>
+            <option value="standard">Standard Class</option>
+            <option value="premium">Premium Class</option>
+            <option value="first">First Class</option>
+        </select>
+
+        <label for="filter-start-date">From Date</label>
+        <input id="filter-start-date" name="startDate" type="date" />
+
+        <label for="filter-end-date">To Date</label>
+        <input id="filter-end-date" name="endDate" type="date" />
+
+        <button id="apply-filters-btn" type="submit">Apply</button>
+        <button id="clear-filters-btn" type="button">Clear</button>
+    </form>
+    <p id="bookings-active-filters" aria-live="polite"></p>
+</section>
+
 <section class="bookings-catalog">
     <div id="bookings-loading">Loading bookings...</div>
     <div id="bookings-error" hidden role="alert"></div>

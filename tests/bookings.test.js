@@ -112,11 +112,12 @@ describe('Booking management', () => {
             .set('X-CSRF-Token', customer.csrfToken).expect(204);
     });
 
-    test('serves the admin bookings page at /bookings', async () => {
+    test('serves the filtered bookings page at /bookings', async () => {
         const admin = await signIn('admin', 'admin@example.com', 'admin');
         const page = await admin.get('/bookings').expect(200);
 
         expect(page.text).toContain('id="bookings-pagination"');
+        expect(page.text).toContain('id="filter-ticket-class"');
         expect(page.text).toContain('/js/bookings.js');
     });
 
@@ -152,4 +153,47 @@ describe('Booking management', () => {
         )).toBe(false);
     });
 
+    test('filters by ticket class and inclusive booking date range', async () => {
+        const admin = await signIn('admin', 'admin@example.com', 'admin');
+        await getDb().collection('bookings').insertMany([
+            {
+                ...bookingDetails,
+                id: 'matching-booking',
+                createdAt: '2026-03-10T18:30:00.000Z',
+                passengers: [passenger]
+            },
+            {
+                ...bookingDetails,
+                id: 'wrong-class',
+                ticketClass: 'premium',
+                createdAt: '2026-03-10T09:00:00.000Z',
+                passengers: [passenger]
+            },
+            {
+                ...bookingDetails,
+                id: 'outside-date',
+                createdAt: '2026-03-11T00:00:00.000Z',
+                passengers: [passenger]
+            }
+        ]);
+
+        const response = await admin.get(
+            '/api/bookings?ticketClass=STANDARD&startDate=2026-03-10&endDate=2026-03-10'
+        ).expect(200);
+
+        expect(response.body.data.map(({ id }) => id)).toEqual(['matching-booking']);
+        expect(response.body.meta.filters).toEqual({
+            ticketClass: 'standard',
+            startDate: '2026-03-10',
+            endDate: '2026-03-10'
+        });
+    });
+
+    test('rejects invalid booking filter dates with 400', async () => {
+        const admin = await signIn('admin', 'admin@example.com', 'admin');
+        const response = await admin.get('/api/bookings?startDate=2026-02-30');
+
+        expect(response.status).toBe(400);
+        expect(response.body.message).toMatch(/startDate/);
+    });
 });

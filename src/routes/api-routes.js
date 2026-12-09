@@ -558,7 +558,8 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *       Requires an authenticated session. Admins receive all bookings.
  *       Other users receive only bookings where a passenger's email matches
  *       their account email. Results are sorted newest first and paged with a
- *       default page size of 10.
+ *       default page size of 10. Optional filters include ticketClass,
+ *       startDate and endDate (YYYY-MM-DD, inclusive).
  *     parameters:
  *       - in: query
  *         name: page
@@ -573,6 +574,23 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *           minimum: 1
  *           maximum: 100
  *           default: 10
+ *       - in: query
+ *         name: ticketClass
+ *         schema:
+ *           type: string
+ *         example: standard
+ *       - in: query
+ *         name: startDate
+ *         description: Inclusive booking start date
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: endDate
+ *         description: Inclusive booking end date
+ *         schema:
+ *           type: string
+ *           format: date
  *     tags:
  *       - Bookings
  *     responses:
@@ -604,6 +622,8 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *                     order:
  *                       type: string
  *                       example: desc
+ *                     filters:
+ *                       type: object
  *             example:
  *               data:
  *                 - id: JRW6GCNMRM
@@ -625,7 +645,7 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *                 sort: createdAt
  *                 order: desc
  *       400:
- *         description: Invalid page or limit
+ *         description: Invalid page, limit or filter
  *         content:
  *           application/json:
  *             schema:
