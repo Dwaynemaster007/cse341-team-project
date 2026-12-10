@@ -1,3 +1,8 @@
+// Reads the session's CSRF token from the page header so write requests pass the CSRF check.
+const csrfHeaders = () => ({
+    'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.content || ''
+});
+
 const hookRegionSorter = () => {
     const regionSelect = document.getElementById('region-filter');
     if (regionSelect) {
@@ -450,7 +455,7 @@ const hookBookingsCatalog = async () => {
                         const id = encodeURIComponent(booking.id);
                         const response = await fetch(`/api/bookings/${id}`, {
                             method: 'PUT',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
                             body: JSON.stringify(Object.fromEntries(new FormData(editForm)))
                         });
 
@@ -490,7 +495,8 @@ const hookBookingsCatalog = async () => {
                 try {
                     const id = encodeURIComponent(booking.id);
                     const response = await fetch(`/api/bookings/${id}`, {
-                        method: 'DELETE'
+                        method: 'DELETE',
+                        headers: csrfHeaders()
                     });
 
                     if (!response.ok) {
@@ -696,7 +702,7 @@ const hookUsersAdmin = () => {
             try {
                 const response = await fetch(`/api/users/${encodeURIComponent(row.dataset.userId)}`, {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
                     body: JSON.stringify(body)
                 });
                 const payload = await readPayload(response);
@@ -711,7 +717,8 @@ const hookUsersAdmin = () => {
         if (button.dataset.action === 'delete' && window.confirm('Delete this user account? This cannot be undone.')) {
             try {
                 const response = await fetch(`/api/users/${encodeURIComponent(row.dataset.userId)}`, {
-                    method: 'DELETE'
+                    method: 'DELETE',
+                    headers: csrfHeaders()
                 });
                 const payload = await readPayload(response);
                 if (!response.ok) throw new Error(payload.message || 'Unable to delete user.');
