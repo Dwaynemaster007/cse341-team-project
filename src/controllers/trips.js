@@ -1,7 +1,7 @@
 import {
     getTripById as findTripById,
     getPaginatedTrips,
-    getTripFilterOptions
+    getTripFilterOptions,
     updateTrip as updateTripModel,
     deleteTrip as deleteTripModel
 } from '../models/trips.js';
