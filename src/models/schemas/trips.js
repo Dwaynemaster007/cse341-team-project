@@ -20,7 +20,8 @@ const tripSchema = new mongoose.Schema(
         },
         region: {
             type: String,
-            required: true
+            required: true,
+            enum: ['central', 'northern', 'kansai', 'hokkaido']
         },
         startStation: {
             type: String,
@@ -45,11 +46,22 @@ const tripSchema = new mongoose.Schema(
         },
         bestSeason: {
             type: String,
-            required: true
+            required: true,
+            enum: ['spring', 'summer', 'autumn', 'winter']
         },
         operatingMonths: {
             type: [Number],
-            required: true
+            required: true,
+            validate: {
+                validator: (months) =>
+                    months.every(
+                        (month) =>
+                            Number.isInteger(month) &&
+                            month >= 1 &&
+                            month <= 12
+                    ),
+                message: 'Operating months must be integers between 1 and 12'
+            }
         },
         imageUrl: {
             type: String,

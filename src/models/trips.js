@@ -9,6 +9,24 @@ export async function getAllTrips() {
 }
 
 /**
+ * Updates an existing trip using its custom id.
+ */
+export async function updateTrip(id, tripData) {
+    return Trip.findOneAndUpdate(
+        { id },
+        { $set: tripData },
+        { returnDocument: 'after', runValidators: true }
+    ).lean();
+}
+
+/**
+ * Deletes an existing trip using its custom id.
+ */
+export async function deleteTrip(id) {
+    return Trip.findOneAndDelete({ id }).lean();
+}
+
+/**
  * Returns one page of trips plus the total number of trips that match the filter.
  * The controller validates every option before calling this function.
  * `id` is added as a tie-breaker so trips with the same sort value always come back in the
@@ -52,4 +70,4 @@ export async function getTripFilterOptions() {
         regions: regions.sort(),
         seasons: seasons.sort(bySeason)
     };
-}
+};

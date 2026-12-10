@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { homePage, aboutPage, testErrorPage } from './index.js';
 import { trainsPage } from './trains.js';
-import { listTripsPage, tripDetailsPage } from '../controllers/trips.js';
+import { listTripsPage, tripDetailsPage, tripsAdminPage } from '../controllers/trips.js';
 
 import {
   bookingPage,
@@ -18,7 +18,8 @@ import {
   logout,
   adminDashboardPage
 } from '../controllers/auth.js';
-import { requirePageRole } from '../middleware/auth.js';
+import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
+import { usersAdminPage } from '../controllers/users.js';
 
 /**
  * Routes that render EJS pages.
@@ -43,7 +44,7 @@ router.get('/trips/:tripId', tripDetailsPage);
 router.get('/trips/booking/:scheduleId', bookingPage);
 router.post('/trips/book', processBookingRequest);
 router.get('/trips/confirmation/:confirmationId', confirmationPage);
-router.get('/bookings-admin', bookingsAdminPage);
+router.get('/bookings-admin', requirePageLogin, bookingsAdminPage);
 
 // ===== FS4: Ticket Classes pages =====
 
@@ -58,5 +59,7 @@ router.post('/logout', logout);
 
 // ===== Admin pages (admin role required) =====
 router.get('/admin', requirePageRole('admin'), adminDashboardPage);
+router.get('/admin/trips', requirePageRole('admin'), tripsAdminPage);
+router.get('/users-admin', requirePageLogin, requirePageRole('admin'), usersAdminPage);
 
 export default router;

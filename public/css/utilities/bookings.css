@@ -68,3 +68,35 @@
 .booking-card li {
     margin-bottom: 0.5rem;
 }
+
+.booking-delete-button {
+    margin-inline-start: 0.5rem;
+}
+
+.booking-edit-dialog {
+    width: min(26rem, calc(100% - 2rem));
+    box-sizing: border-box;
+    margin: auto;
+    padding: 1.5rem;
+    border: 1px solid #d6e0dc;
+    border-radius: 12px;
+}
+
+.booking-edit-dialog::backdrop {
+    background: rgb(0 0 0 / 45%);
+}
+
+.booking-edit-form {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.booking-edit-form label {
+    display: grid;
+    gap: 0.25rem;
+}
+
+.booking-edit-actions {
+    display: flex;
+    gap: 0.5rem;
+}

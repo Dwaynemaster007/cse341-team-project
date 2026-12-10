@@ -1,0 +1,55 @@
+<%- include('partials/header') %>
+<section class="users-admin" data-current-user-id="<%= currentUserId %>">
+    <header class="users-admin__header">
+        <div>
+            <p class="users-admin__eyebrow">Admin tools</p>
+            <h1>User Administration</h1>
+            <p>Manage registered accounts, profile details, and access roles.</p>
+        </div>
+        <a class="users-admin__back-link" href="/admin">Back to dashboard</a>
+    </header>
+
+    <form id="users-filters" role="search" aria-label="Filter users">
+        <fieldset id="users-filter-fields">
+            <label for="users-search">Search users</label>
+            <input id="users-search" type="search">
+
+            <label for="users-role-filter">Role</label>
+            <select id="users-role-filter">
+                <option value="">All roles</option>
+                <option value="customer">Customer</option>
+                <option value="admin">Admin</option>
+            </select>
+
+            <button type="submit">Search</button>
+        </fieldset>
+    </form>
+
+    <p id="users-loading" class="users-admin__notice" role="status">Loading users...</p>
+    <p id="users-success" class="users-admin__notice users-admin__notice--success" role="status" hidden></p>
+    <p id="users-error" class="users-admin__notice users-admin__notice--error" role="alert" hidden></p>
+    <p id="users-empty" class="users-admin__empty" hidden>No registered users were found.</p>
+
+    <div id="users-table-wrap" class="users-admin__table-wrap" hidden>
+        <table class="users-admin__table">
+            <caption>Registered user accounts</caption>
+            <thead>
+                <tr>
+                    <th scope="col">Display name</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody id="users-list"></tbody>
+        </table>
+    </div>
+
+    <nav id="users-pagination" aria-label="User list pages" hidden>
+        <button id="users-prev" type="button">Previous</button>
+        <span id="users-page-status" role="status"></span>
+        <button id="users-next" type="button">Next</button>
+    </nav>
+</section>
+<%- include('partials/footer') %>
