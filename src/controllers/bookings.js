@@ -24,10 +24,19 @@ export async function getBookingById(req, res) {
 
         const booking = await findBookingById(id);
 
+        // This is the 404 check
         if (!booking) {
             return res.status(404).json({
                 message: "Booking not found",
             });
+        }
+
+        // New ownership check
+        if (req.user.role !== 'admin') {
+            const emailPattern = passengerEmailPattern(req.user.email);
+            if (!booking.passengers.some(({ email }) => emailPattern.test(email))) {
+                return res.status(403).json({ message: 'Forbidden' });
+            }
         }
 
         return res.status(200).json(booking);
