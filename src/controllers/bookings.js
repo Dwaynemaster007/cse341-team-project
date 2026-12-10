@@ -9,7 +9,10 @@ import {
     passengerEmailPattern,
     getBookingsPage
 } from "../models/bookings.js";
-import { getTicketClassesForDay } from '../models/ticket-classes.js';
+import {
+    getAllTicketClasses,
+    getTicketClassesForDay
+} from '../models/ticket-classes.js';
 import { getTripById as findTripById } from '../models/trips.js';
 import { getBookingSchedules, getScheduleById } from '../models/schedules.js';
 import { parsePagination, ApiError } from '../utils/queryValidation.js';
