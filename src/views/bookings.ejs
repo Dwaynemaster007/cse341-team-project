@@ -1,4 +1,3 @@
-
 <%- include('./partials/header') %>
 
 <section class="bookings-hero">
@@ -8,10 +7,16 @@
 
 <section class="bookings-catalog">
     <div id="bookings-loading">Loading bookings...</div>
-    <div id="bookings-error" hidden></div>
+    <div id="bookings-error" hidden role="alert"></div>
     <div id="bookings-empty" hidden>No bookings found.</div>
 
     <div id="bookings-list"></div>
+
+    <nav id="bookings-pagination" aria-label="Booking pagination" hidden>
+        <button id="prev-btn" type="button">Previous</button>
+        <span id="pagination-info" aria-live="polite"></span>
+        <button id="next-btn" type="button">Next</button>
+    </nav>
 
     <template id="booking-card-template">
         <article class="booking-card">
@@ -39,5 +44,7 @@
         </article>
     </template>
 </section>
+
+<script src="/js/bookings.js"></script>
 
 <%- include('./partials/footer') %>
