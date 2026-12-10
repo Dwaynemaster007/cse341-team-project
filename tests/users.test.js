@@ -301,3 +301,102 @@ describe('User write operations', () => {
     });
 });
 
+
+describe('User pagination and search', () => {
+    test('returns the correct users on each page', async () => {
+        const firstPage = await adminAgent.get('/api/users?page=1&limit=2');
+
+        expect(firstPage.status).toBe(200);
+        expect(firstPage.body.data).toHaveLength(2);
+        expect(firstPage.body.data[0].id).toBe(admin._id.toString());
+        expect(firstPage.body.data[1].id).toBe(customer._id.toString());
+
+        expect(firstPage.body.pagination).toEqual({
+            page: 1,
+            limit: 2,
+            totalItems: 3,
+            totalPages: 2,
+            hasNextPage: true,
+            hasPreviousPage: false
+        });
+
+        const secondPage = await adminAgent.get('/api/users?page=2&limit=2');
+
+        expect(secondPage.status).toBe(200);
+        expect(secondPage.body.data).toHaveLength(1);
+        expect(secondPage.body.data[0].id).toBe(otherCustomer._id.toString());
+
+        expect(secondPage.body.pagination).toEqual({
+            page: 2,
+            limit: 2,
+            totalItems: 3,
+            totalPages: 2,
+            hasNextPage: false,
+            hasPreviousPage: true
+        });
+    });
+
+    test('filters users by role', async () => {
+        const response = await adminAgent.get('/api/users?role=customer');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toHaveLength(2);
+
+        expect(response.body.data[0].id).toBe(customer._id.toString());
+        expect(response.body.data[1].id).toBe(otherCustomer._id.toString());
+
+        response.body.data.forEach((user) => {
+            expect(user.role).toBe('customer');
+        });
+
+        expect(response.body.pagination.totalItems).toBe(2);
+        expect(response.body.pagination.totalPages).toBe(1);
+    });
+
+    test('searches users by display name, username and email', async () => {
+        const byName = await adminAgent.get('/api/users?q=Customer%20One');
+
+        expect(byName.status).toBe(200);
+        expect(byName.body.data).toHaveLength(1);
+        expect(byName.body.data[0].id).toBe(customer._id.toString());
+        expect(byName.body.pagination.totalItems).toBe(1);
+
+        const byUsername = await adminAgent.get('/api/users?q=customer.two');
+
+        expect(byUsername.status).toBe(200);
+        expect(byUsername.body.data).toHaveLength(1);
+        expect(byUsername.body.data[0].id).toBe(otherCustomer._id.toString());
+        expect(byUsername.body.pagination.totalItems).toBe(1);
+
+        const byEmail = await adminAgent.get('/api/users?q=other@example.com');
+
+        expect(byEmail.status).toBe(200);
+        expect(byEmail.body.data).toHaveLength(1);
+        expect(byEmail.body.data[0].id).toBe(otherCustomer._id.toString());
+        expect(byEmail.body.pagination.totalItems).toBe(1);
+
+        const byPartialName = await adminAgent.get('/api/users?q=Customer');
+
+        expect(byPartialName.status).toBe(200);
+        expect(byPartialName.body.data).toHaveLength(2);
+        expect(byPartialName.body.data[0].id).toBe(customer._id.toString());
+        expect(byPartialName.body.data[1].id).toBe(otherCustomer._id.toString());
+        expect(byPartialName.body.pagination.totalItems).toBe(2);
+    });
+
+    test('returns an empty result when no users match the search', async () => {
+        const response = await adminAgent.get('/api/users?q=nonexistent');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data).toEqual([]);
+
+        expect(response.body.pagination).toEqual({
+            page: 1,
+            limit: 10,
+            totalItems: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false
+        });
+    });
+});

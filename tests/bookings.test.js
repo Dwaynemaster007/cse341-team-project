@@ -100,4 +100,5 @@ describe('Booking management', () => {
         await customer.put('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).send({ ticketClass: 'premium' }).expect(200);
         await customer.delete('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).expect(204);
     });
+
 });

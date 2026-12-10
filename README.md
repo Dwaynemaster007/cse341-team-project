@@ -2,6 +2,17 @@
 
 A brownfield web development training project designed to build real-world software engineering expertise through reverse engineering, refactoring, and debugging existing codebases.
 
+## Team
+
+| Member | GitHub |
+| --- | --- |
+| Thubelihle Lindani Dlamini | [@Dwaynemaster007](https://github.com/Dwaynemaster007) |
+| Danson Nganga | [@Danson032](https://github.com/Danson032) |
+| Helama Verardo Correa | [@helamacorrea](https://github.com/helamacorrea) |
+| Josue Amulek Mendoza Perez | [@josuemendozap](https://github.com/josuemendozap) |
+| Lionel Alexander Alvarado Anastacio | [@lionel-alvarado16](https://github.com/lionel-alvarado16) |
+| Vivian Eze | [@ViryUchay](https://github.com/ViryUchay) |
+
 ## What is this?
 
 Kizuna Rail is a fictional scenic railway booking website for tourists in Japan. While the company isn't real, the development challenges are. This project simulates a real brownfield codebase—existing code written by someone else that needs improvement, bug fixes, and new features.

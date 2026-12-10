@@ -2,12 +2,6 @@
 const PAGE_SIZE = 10;
 
 const elements = {
-  form: document.getElementById('bookings-filter-form'),
-  ticketClass: document.getElementById('filter-ticket-class'),
-  startDate: document.getElementById('filter-start-date'),
-  endDate: document.getElementById('filter-end-date'),
-  clearBtn: document.getElementById('clear-filters-btn'),
-  activeFilters: document.getElementById('bookings-active-filters'),
   loading: document.getElementById('bookings-loading'),
   error: document.getElementById('bookings-error'),
   empty: document.getElementById('bookings-empty'),
@@ -19,50 +13,28 @@ const elements = {
   template: document.getElementById('booking-card-template'),
 };
 
-function readStateFromUrl() {
-  const params = new URLSearchParams(window.location.search);
-  const rawPage = Number.parseInt(params.get('page') || '1', 10);
-  const rawLimit = Number.parseInt(params.get('limit') || String(PAGE_SIZE), 10);
-
-  return {
-    page: Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1,
-    limit: Number.isSafeInteger(rawLimit) && rawLimit > 0 ? rawLimit : PAGE_SIZE,
-    ticketClass: (params.get('ticketClass') || '').trim(),
-    startDate: (params.get('startDate') || '').trim(),
-    endDate: (params.get('endDate') || '').trim(),
-  };
+function readPageFromUrl() {
+  const rawPage = Number.parseInt(
+    new URLSearchParams(window.location.search).get('page') || '1',
+    10
+  );
+  return Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 }
 
-function writeStateToUrl(state) {
-  const params = new URLSearchParams();
-  if (state.page > 1) params.set('page', String(state.page));
-  if (state.limit !== PAGE_SIZE) params.set('limit', String(state.limit));
-  if (state.ticketClass) params.set('ticketClass', state.ticketClass);
-  if (state.startDate) params.set('startDate', state.startDate);
-  if (state.endDate) params.set('endDate', state.endDate);
+function writePageToUrl(page) {
+  const params = new URLSearchParams(window.location.search);
+  if (page > 1) {
+    params.set('page', String(page));
+  } else {
+    params.delete('page');
+  }
+  params.delete('limit');
 
   const queryString = params.toString();
   const nextUrl = queryString
     ? `${window.location.pathname}?${queryString}`
     : window.location.pathname;
   window.history.replaceState(null, '', nextUrl);
-}
-
-function syncInputsFromState(state) {
-  if (elements.ticketClass) elements.ticketClass.value = state.ticketClass;
-  if (elements.startDate) elements.startDate.value = state.startDate;
-  if (elements.endDate) elements.endDate.value = state.endDate;
-}
-
-function renderActiveFiltersSummary(filters = {}) {
-  if (!elements.activeFilters) return;
-  const parts = [];
-  if (filters.ticketClass) parts.push(`Class: ${filters.ticketClass}`);
-  if (filters.startDate) parts.push(`From: ${filters.startDate}`);
-  if (filters.endDate) parts.push(`To: ${filters.endDate}`);
-  elements.activeFilters.textContent = parts.length > 0
-    ? `Active filters — ${parts.join(' | ')}`
-    : 'Showing all bookings (newest first).';
 }
 
 function formatRefValue(value) {
@@ -139,19 +111,16 @@ function renderPagination(meta) {
   if (elements.nextBtn) elements.nextBtn.disabled = page >= totalPages;
 }
 
-async function loadBookings(state) {
-  writeStateToUrl(state);
+async function loadPage(page) {
+  writePageToUrl(page);
   setStatus({ loading: true, error: '', empty: false });
   if (elements.list) elements.list.replaceChildren();
   if (elements.pagination) elements.pagination.hidden = true;
 
   const params = new URLSearchParams({
-    page: String(state.page),
-    limit: String(state.limit),
+    page: String(page),
+    limit: String(PAGE_SIZE),
   });
-  if (state.ticketClass) params.set('ticketClass', state.ticketClass);
-  if (state.startDate) params.set('startDate', state.startDate);
-  if (state.endDate) params.set('endDate', state.endDate);
 
   try {
     const response = await fetch(`/api/bookings?${params.toString()}`, {
@@ -165,14 +134,12 @@ async function loadBookings(state) {
 
     const bookings = Array.isArray(payload.data) ? payload.data : [];
     const meta = payload.meta || {
-      page: state.page,
-      limit: state.limit,
+      page,
+      limit: PAGE_SIZE,
       totalItems: bookings.length,
       totalPages: bookings.length > 0 ? 1 : 0,
-      filters: {},
     };
 
-    renderActiveFiltersSummary(meta.filters);
     setStatus({ loading: false, error: '', empty: bookings.length === 0 });
     if (bookings.length > 0 && elements.list && elements.template) {
       const fragment = document.createDocumentFragment();
@@ -189,57 +156,27 @@ async function loadBookings(state) {
   }
 }
 
-let currentState = readStateFromUrl();
-syncInputsFromState(currentState);
-
-if (elements.form) {
-  elements.form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    currentState = {
-      ...currentState,
-      page: 1,
-      ticketClass: elements.ticketClass ? elements.ticketClass.value.trim() : '',
-      startDate: elements.startDate ? elements.startDate.value.trim() : '',
-      endDate: elements.endDate ? elements.endDate.value.trim() : '',
-    };
-    loadBookings(currentState);
-  });
-}
-
-if (elements.clearBtn) {
-  elements.clearBtn.addEventListener('click', () => {
-    currentState = {
-      ...currentState,
-      page: 1,
-      ticketClass: '',
-      startDate: '',
-      endDate: '',
-    };
-    syncInputsFromState(currentState);
-    loadBookings(currentState);
-  });
-}
+let currentPage = readPageFromUrl();
 
 if (elements.prevBtn) {
   elements.prevBtn.addEventListener('click', () => {
-    if (currentState.page > 1) {
-      currentState = { ...currentState, page: currentState.page - 1 };
-      loadBookings(currentState);
+    if (currentPage > 1) {
+      currentPage -= 1;
+      loadPage(currentPage);
     }
   });
 }
 
 if (elements.nextBtn) {
   elements.nextBtn.addEventListener('click', () => {
-    currentState = { ...currentState, page: currentState.page + 1 };
-    loadBookings(currentState);
+    currentPage += 1;
+    loadPage(currentPage);
   });
 }
 
 window.addEventListener('popstate', () => {
-  currentState = readStateFromUrl();
-  syncInputsFromState(currentState);
-  loadBookings(currentState);
+  currentPage = readPageFromUrl();
+  loadPage(currentPage);
 });
 
-loadBookings(currentState);
+loadPage(currentPage);
