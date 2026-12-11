@@ -1,4 +1,3 @@
-
 <%- include('./partials/header') %>
 
 <section class="bookings-hero">
@@ -6,12 +5,40 @@
     <p>View and manage bookings across the Kizuna Rail network.</p>
 </section>
 
+<section class="bookings-filters" aria-label="Filter bookings">
+    <form id="bookings-filter-form" class="filters-form">
+        <label for="filter-ticket-class">Ticket Class</label>
+        <select id="filter-ticket-class" name="ticketClass">
+            <option value="">All Classes</option>
+            <option value="standard">Standard Class</option>
+            <option value="premium">Premium Class</option>
+            <option value="first">First Class</option>
+        </select>
+
+        <label for="filter-start-date">From Date</label>
+        <input id="filter-start-date" name="startDate" type="date" />
+
+        <label for="filter-end-date">To Date</label>
+        <input id="filter-end-date" name="endDate" type="date" />
+
+        <button id="apply-filters-btn" type="submit">Apply</button>
+        <button id="clear-filters-btn" type="button">Clear</button>
+    </form>
+    <p id="bookings-active-filters" aria-live="polite"></p>
+</section>
+
 <section class="bookings-catalog">
     <div id="bookings-loading">Loading bookings...</div>
-    <div id="bookings-error" hidden></div>
+    <div id="bookings-error" hidden role="alert"></div>
     <div id="bookings-empty" hidden>No bookings found.</div>
 
     <div id="bookings-list"></div>
+
+    <nav id="bookings-pagination" aria-label="Booking pagination" hidden>
+        <button id="prev-btn" type="button">Previous</button>
+        <span id="pagination-info" aria-live="polite"></span>
+        <button id="next-btn" type="button">Next</button>
+    </nav>
 
     <template id="booking-card-template">
         <article class="booking-card">
@@ -39,5 +66,7 @@
         </article>
     </template>
 </section>
+
+<script src="/js/bookings.js"></script>
 
 <%- include('./partials/footer') %>

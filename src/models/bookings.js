@@ -45,3 +45,24 @@ export async function deleteBookingById(id, user) {
 
   return booking.findOneAndDelete(filter);
 }
+
+
+// Default sort: createdAt, newest first. `_id` is a tiebreaker so bookings
+// with identical timestamps never shuffle or repeat between pages.
+const BOOKING_SORT = { createdAt: -1, _id: -1 };
+
+export async function getBookingsPage({ filter = {}, page, limit }) {
+  // The same filter drives the count and the page query, so the totals
+  // always describe exactly what is being paged through.
+  const [totalItems, data] = await Promise.all([
+    booking.countDocuments(filter),
+    booking
+      .find(filter)
+      .sort(BOOKING_SORT)
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean()
+  ]);
+
+  return { data, totalItems };
+}

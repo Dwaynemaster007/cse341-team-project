@@ -3,16 +3,19 @@ import { getDb } from '../db/connect.js';
 import { generateConfirmationCode } from '../includes/helpers.js';
 import {
     getBookingById as findBookingById,
-    getAllBookings as findAllBookings,
     createBooking,
-    getBookingsByPassengerEmail,
     updateBookingById,
     deleteBookingById,
-    passengerEmailPattern
+    passengerEmailPattern,
+    getBookingsPage
 } from "../models/bookings.js";
-import { getTicketClassesForDay } from '../models/ticket-classes.js';
+import {
+    getAllTicketClasses,
+    getTicketClassesForDay
+} from '../models/ticket-classes.js';
 import { getTripById as findTripById } from '../models/trips.js';
 import { getBookingSchedules, getScheduleById } from '../models/schedules.js';
+import { parsePagination, ApiError } from '../utils/queryValidation.js';
 
 const trimmed = (value) => {
     return typeof value === 'string' ? value.trim() : '';
@@ -152,15 +155,32 @@ export async function deleteBooking(req, res) {
 
 export async function getAllBookings(req, res) {
     try {
-        let bookings = [];
-        if (req.user.role === 'admin') {
-            bookings = await findAllBookings();
-        } else {
-            bookings = await getBookingsByPassengerEmail(req.user.email);
+        const { page, limit } = parsePagination(req.query);
+
+        // Admins see every booking; everyone else only their own,
+        // exactly as before.
+        const filter = req.user.role === 'admin'
+            ? {}
+            : { 'passengers.email': passengerEmailPattern(req.user.email) };
+
+        const { data, totalItems } = await getBookingsPage({ filter, page, limit });
+
+        return res.status(200).json({
+            data,
+            meta: {
+                page,
+                limit,
+                totalItems,
+                totalPages: Math.ceil(totalItems / limit),
+                sort: 'createdAt',
+                order: 'desc'
+            }
+        });
+    } catch (error) {
+        if (error instanceof ApiError) {
+            return res.status(error.statusCode).json({ message: error.message });
         }
 
-        return res.status(200).json(bookings);
-    } catch (error) {
         console.error("Failed to retrieve bookings:", error);
 
         return res.status(500).json({
@@ -168,6 +188,7 @@ export async function getAllBookings(req, res) {
         });
     }
 }
+
 
 export function bookingsAdminPage(req, res) {
     res.render('bookings', {
