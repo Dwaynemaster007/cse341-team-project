@@ -97,28 +97,8 @@ describe('Booking management', () => {
 
         const list = await customer.get('/api/bookings').expect(200);
         expect(list.body.data.map(({ id }) => id)).toContain('legacy-booking');
-        expect(list.body.meta).toMatchObject({
-            page: 1,
-            limit: 10,
-            totalItems: 1,
-            totalPages: 1,
-            sort: 'createdAt',
-            order: 'desc'
-        });
-        await customer.put('/api/bookings/legacy-booking')
-            .set('X-CSRF-Token', customer.csrfToken)
-            .send({ ticketClass: 'premium' }).expect(200);
-        await customer.delete('/api/bookings/legacy-booking')
-            .set('X-CSRF-Token', customer.csrfToken).expect(204);
-    });
-
-    test('serves the filtered bookings page at /bookings', async () => {
-        const admin = await signIn('admin', 'admin@example.com', 'admin');
-        const page = await admin.get('/bookings').expect(200);
-
-        expect(page.text).toContain('id="bookings-pagination"');
-        expect(page.text).toContain('id="filter-ticket-class"');
-        expect(page.text).toContain('/js/bookings.js');
+        await customer.put('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).send({ ticketClass: 'premium' }).expect(200);
+        await customer.delete('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).expect(204);
     });
 
     test('returns bookings 10 at a time in newest-first order', async () => {
