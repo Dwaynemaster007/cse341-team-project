@@ -96,7 +96,7 @@ describe('Booking management', () => {
         });
 
         const list = await customer.get('/api/bookings').expect(200);
-        expect(list.body.map(({ id }) => id)).toContain('legacy-booking');
+        expect(list.body.data.map(({ id }) => id)).toContain('legacy-booking');
         await customer.put('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).send({ ticketClass: 'premium' }).expect(200);
         await customer.delete('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).expect(204);
     });

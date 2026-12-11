@@ -15,6 +15,7 @@ import {
 
 import {
     getAllBookings as bookingsApi,
+    getBookingById,
     updateBooking,
     deleteBooking,
     listBookingSchedules
@@ -733,7 +734,35 @@ router.get('/api/bookings', requireApiLogin, bookingsApi);
  *               message: Failed to list booking schedules
  */
 router.get('/api/bookings/schedules', requireApiLogin, listBookingSchedules);
+/**
+ * @openapi
+ * /api/bookings/{id}:
+ *   get:
+ *     summary: Get one booking
+ *     description: Admins can view any booking; other users only their own.
+ *     tags:
+ *       - Bookings
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Booking returned
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Forbidden
+ *       404:
+ *         description: Booking not found
+ *       500:
+ *         description: Failed to fetch booking
+ */
+router.get('/api/bookings/:id', requireApiLogin, getBookingById);
 
+router.put('/api/bookings/:id', requireApiLogin, updateBooking);
 /**
  * @openapi
  * /api/bookings/{id}:
@@ -890,7 +919,7 @@ router.get('/api/bookings/schedules', requireApiLogin, listBookingSchedules);
  *             example:
  *               message: Failed to delete booking
  */
-router.put('/api/bookings/:id', requireApiLogin, updateBooking);
+
 router.delete('/api/bookings/:id', requireApiLogin, deleteBooking);
 
 // ===== FS4: Ticket Classes API =====
