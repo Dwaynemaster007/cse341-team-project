@@ -55,7 +55,7 @@ async function signIn({ email }) {
     return agent;
 }
 
-const idsIn = (body) => body.map((item) => item.id);
+const idsIn = (body) => body.data.map((item) => item.id);
 
 beforeEach(async () => {
     await User.deleteMany({ email: { $in: EMAILS } });
