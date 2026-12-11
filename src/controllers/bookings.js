@@ -15,7 +15,11 @@ import {
 } from '../models/ticket-classes.js';
 import { getTripById as findTripById } from '../models/trips.js';
 import { getBookingSchedules, getScheduleById } from '../models/schedules.js';
-import { parsePagination, ApiError } from '../utils/queryValidation.js';
+import {
+    parsePagination,
+    parseBookingFilters,
+    ApiError
+} from '../utils/queryValidation.js';
 
 const trimmed = (value) => {
     return typeof value === 'string' ? value.trim() : '';
@@ -156,14 +160,24 @@ export async function deleteBooking(req, res) {
 export async function getAllBookings(req, res) {
     try {
         const { page, limit } = parsePagination(req.query);
+        const ticketClasses = await getAllTicketClasses();
+        const allowedTicketClasses = ticketClasses
+            .map((ticketClass) => ticketClass.class)
+            .filter(Boolean);
+        const { filters, mongoFilter } = parseBookingFilters(
+            req.query,
+            allowedTicketClasses
+        );
 
-        // Admins see every booking; everyone else only their own,
-        // exactly as before.
-        const filter = req.user.role === 'admin'
-            ? {}
-            : { 'passengers.email': passengerEmailPattern(req.user.email) };
+        if (req.user.role !== 'admin') {
+            mongoFilter['passengers.email'] = passengerEmailPattern(req.user.email);
+        }
 
-        const { data, totalItems } = await getBookingsPage({ filter, page, limit });
+        const { data, totalItems } = await getBookingsPage({
+            filter: mongoFilter,
+            page,
+            limit
+        });
 
         return res.status(200).json({
             data,
@@ -173,7 +187,8 @@ export async function getAllBookings(req, res) {
                 totalItems,
                 totalPages: Math.ceil(totalItems / limit),
                 sort: 'createdAt',
-                order: 'desc'
+                order: 'desc',
+                filters
             }
         });
     } catch (error) {

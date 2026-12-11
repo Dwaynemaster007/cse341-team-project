@@ -101,4 +101,79 @@ describe('Booking management', () => {
         await customer.delete('/api/bookings/legacy-booking').set('X-CSRF-Token', customer.csrfToken).expect(204);
     });
 
+    test('returns bookings 10 at a time in newest-first order', async () => {
+        const admin = await signIn('admin', 'admin@example.com', 'admin');
+        const bookings = Array.from({ length: 12 }, (_, index) => ({
+            ...bookingDetails,
+            id: `page-booking-${index}`,
+            createdAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+            passengers: [passenger]
+        }));
+        await getDb().collection('bookings').insertMany(bookings);
+
+        const firstPage = await admin.get('/api/bookings').expect(200);
+        const secondPage = await admin.get('/api/bookings?page=2').expect(200);
+
+        expect(firstPage.body.data).toHaveLength(10);
+        expect(firstPage.body.data[0].id).toBe('page-booking-11');
+        expect(firstPage.body.meta).toMatchObject({
+            page: 1,
+            limit: 10,
+            totalItems: 12,
+            totalPages: 2
+        });
+        expect(secondPage.body.data).toHaveLength(2);
+        expect(secondPage.body.meta).toMatchObject({
+            page: 2,
+            totalItems: 12,
+            totalPages: 2
+        });
+        expect(secondPage.body.data.some(({ id }) =>
+            firstPage.body.data.some((booking) => booking.id === id)
+        )).toBe(false);
+    });
+
+    test('filters by ticket class and inclusive booking date range', async () => {
+        const admin = await signIn('admin', 'admin@example.com', 'admin');
+        await getDb().collection('bookings').insertMany([
+            {
+                ...bookingDetails,
+                id: 'matching-booking',
+                createdAt: '2026-03-10T18:30:00.000Z',
+                passengers: [passenger]
+            },
+            {
+                ...bookingDetails,
+                id: 'wrong-class',
+                ticketClass: 'premium',
+                createdAt: '2026-03-10T09:00:00.000Z',
+                passengers: [passenger]
+            },
+            {
+                ...bookingDetails,
+                id: 'outside-date',
+                createdAt: '2026-03-11T00:00:00.000Z',
+                passengers: [passenger]
+            }
+        ]);
+
+        const response = await admin.get(
+            '/api/bookings?ticketClass=STANDARD&startDate=2026-03-10&endDate=2026-03-10'
+        ).expect(200);
+
+        expect(response.body.data.map(({ id }) => id)).toEqual(['matching-booking']);
+        expect(response.body.meta.filters).toEqual({
+            ticketClass: 'standard',
+            startDate: '2026-03-10',
+            endDate: '2026-03-10'
+        });
+    });
+
+    test('rejects invalid booking filter dates with 400', async () => {
+        const admin = await signIn('admin', 'admin@example.com', 'admin');
+        const response = await admin.get('/api/bookings?startDate=2026-02-30');
+
+        expect(response.status).toBe(400);
+        expect(response.body.message).toMatch(/startDate/);
+    });
 });
