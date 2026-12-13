@@ -27,6 +27,12 @@ import {
 } from '../controllers/ticket-classes.js';
 
 import {
+    getSchedules,
+    getSchedule,
+    getTripSchedules
+} from '../controllers/schedules.js';
+
+import {
     requireApiLogin,
     requireApiRole
 } from '../middleware/auth.js';
@@ -577,6 +583,10 @@ router.put('/api/trips/:id', requireApiRole('admin'), updateTrip);
 router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
 
 // ===== FS2: Schedules API =====
+
+router.get('/api/schedules', getSchedules);
+router.get('/api/trips/:tripId/schedules', getTripSchedules);
+router.get('/api/schedules/:id', getSchedule);
 
 // ===== FS3: Bookings API =====
 

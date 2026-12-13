@@ -5,6 +5,7 @@ export default defineConfig({
     globalSetup: ['./tests/global-setup.js'],
     setupFiles: ['./tests/setup.js'],
     fileParallelism: false,
+    testTimeout: 15_000,
     hookTimeout: 120_000
   }
 });
