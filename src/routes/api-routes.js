@@ -27,6 +27,12 @@ import {
 } from '../controllers/ticket-classes.js';
 
 import {
+    getSchedules,
+    getSchedule,
+    getTripSchedules
+} from '../controllers/schedules.js';
+
+import {
     requireApiLogin,
     requireApiRole
 } from '../middleware/auth.js';
@@ -578,6 +584,101 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
 
 // ===== FS2: Schedules API =====
 
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     Schedule:
+ *       type: object
+ *       properties:
+ *         id: { type: integer, example: 1 }
+ *         tripId: { type: string, example: alpine-panorama }
+ *         departureTime: { type: string, example: '08:30' }
+ *         arrivalTime: { type: string, example: '13:00' }
+ *         daysOfWeek:
+ *           type: array
+ *           items: { type: string, example: monday }
+ *         status: { type: boolean, example: true }
+ * /api/schedules:
+ *   get:
+ *     summary: List all schedules
+ *     description: Returns every schedule, sorted by ID.
+ *     tags:
+ *       - Schedules
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Schedule'
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.get('/api/schedules', getSchedules);
+
+/**
+ * @openapi
+ * /api/trips/{tripId}/schedules:
+ *   get:
+ *     summary: List the schedules for one trip
+ *     tags:
+ *       - Schedules
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     responses:
+ *       200:
+ *         description: Trip schedules returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Schedule'
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.get('/api/trips/:tripId/schedules', getTripSchedules);
+
+/**
+ * @openapi
+ * /api/schedules/{id}:
+ *   get:
+ *     summary: Get a schedule by ID
+ *     tags:
+ *       - Schedules
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       200:
+ *         description: Schedule returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Schedule'
+ *       400:
+ *         description: Invalid schedule ID
+ *       404:
+ *         description: Schedule not found
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.get('/api/schedules/:id', getSchedule);
+
 // ===== FS3: Bookings API =====
 
 /**
@@ -589,7 +690,8 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *       Requires an authenticated session. Admins receive all bookings.
  *       Other users receive only bookings where a passenger's email matches
  *       their account email. Results are sorted newest first and paged with a
- *       default page size of 10.
+ *       default page size of 10. Optional filters include ticketClass,
+ *       startDate and endDate (YYYY-MM-DD, inclusive).
  *     parameters:
  *       - in: query
  *         name: page
@@ -604,6 +706,23 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *           minimum: 1
  *           maximum: 100
  *           default: 10
+ *       - in: query
+ *         name: ticketClass
+ *         schema:
+ *           type: string
+ *         example: standard
+ *       - in: query
+ *         name: startDate
+ *         description: Inclusive booking start date
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: endDate
+ *         description: Inclusive booking end date
+ *         schema:
+ *           type: string
+ *           format: date
  *     tags:
  *       - Bookings
  *     responses:
@@ -635,6 +754,8 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *                     order:
  *                       type: string
  *                       example: desc
+ *                     filters:
+ *                       type: object
  *             example:
  *               data:
  *                 - id: JRW6GCNMRM
@@ -656,7 +777,7 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
  *                 sort: createdAt
  *                 order: desc
  *       400:
- *         description: Invalid page or limit
+ *         description: Invalid page, limit or filter
  *         content:
  *           application/json:
  *             schema:
