@@ -584,8 +584,99 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
 
 // ===== FS2: Schedules API =====
 
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     Schedule:
+ *       type: object
+ *       properties:
+ *         id: { type: integer, example: 1 }
+ *         tripId: { type: string, example: alpine-panorama }
+ *         departureTime: { type: string, example: '08:30' }
+ *         arrivalTime: { type: string, example: '13:00' }
+ *         daysOfWeek:
+ *           type: array
+ *           items: { type: string, example: monday }
+ *         status: { type: boolean, example: true }
+ * /api/schedules:
+ *   get:
+ *     summary: List all schedules
+ *     description: Returns every schedule, sorted by ID.
+ *     tags:
+ *       - Schedules
+ *     responses:
+ *       200:
+ *         description: Schedules returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Schedule'
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
 router.get('/api/schedules', getSchedules);
+
+/**
+ * @openapi
+ * /api/trips/{tripId}/schedules:
+ *   get:
+ *     summary: List the schedules for one trip
+ *     tags:
+ *       - Schedules
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     responses:
+ *       200:
+ *         description: Trip schedules returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Schedule'
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
 router.get('/api/trips/:tripId/schedules', getTripSchedules);
+
+/**
+ * @openapi
+ * /api/schedules/{id}:
+ *   get:
+ *     summary: Get a schedule by ID
+ *     tags:
+ *       - Schedules
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *     responses:
+ *       200:
+ *         description: Schedule returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Schedule'
+ *       400:
+ *         description: Invalid schedule ID
+ *       404:
+ *         description: Schedule not found
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
 router.get('/api/schedules/:id', getSchedule);
 
 // ===== FS3: Bookings API =====
