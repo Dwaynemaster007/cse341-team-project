@@ -1,3 +1,4 @@
+
 import { Router } from 'express';
 import { homePage, aboutPage, testErrorPage } from './index.js';
 import { trainsPage } from './trains.js';
@@ -10,13 +11,15 @@ import {
 } from '../controllers/bookings.js';
 
 import confirmationPage from './confirm.js';
+
 import {
   registerPage,
   register,
   loginPage,
   login,
   logout,
-  adminDashboardPage
+  adminDashboardPage,
+  userDashboardPage
 } from '../controllers/auth.js';
 import { requirePageLogin, requirePageRole } from '../middleware/auth.js';
 import { usersAdminPage } from '../controllers/users.js';
@@ -58,6 +61,14 @@ router.get('/login', loginPage);
 router.post('/login', login);
 router.post('/logout', logout);
 
+// ===== FS2: User Dashboard =====
+router.get('/dashboard', requirePageLogin, (req, res, next) => {
+    if (req.user.role === 'admin') {
+        return res.redirect('/admin');
+    }
+
+    return next();
+}, userDashboardPage);
 // ===== Admin pages (admin role required) =====
 router.get('/admin', requirePageRole('admin'), adminDashboardPage);
 router.get('/admin/trips', requirePageRole('admin'), tripsAdminPage);

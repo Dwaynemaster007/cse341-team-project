@@ -1,0 +1,24 @@
+
+<%- include('./partials/header') %>
+
+<section class="user-dashboard">
+    <h1>Welcome, <%= user.displayName %>!</h1>
+    <p>Here you can view your bookings and manage your account.</p>
+
+    <nav aria-label="Dashboard links">
+        <ul>
+            <li><a href="/bookings-admin">Booking Admin</a></li>
+            <li><a href="/users-admin">User Admin</a></li>
+        </ul>
+    </nav>
+
+    <section aria-labelledby="bookings-heading">
+        <h2 id="bookings-heading">My Bookings</h2>
+        <p id="bookings-message" aria-live="polite">Loading your bookings...</p>
+        <div id="my-bookings"></div>
+    </section>
+</section>
+
+<script src="/js/dashboard.js" defer></script>
+
+<%- include('./partials/footer') %>

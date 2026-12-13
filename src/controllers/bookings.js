@@ -7,7 +7,8 @@ import {
     updateBookingById,
     deleteBookingById,
     passengerEmailPattern,
-    getBookingsPage
+    getBookingsPage,
+    getBookingsByPassengerEmail
 } from "../models/bookings.js";
 import {
     getAllTicketClasses,
@@ -233,3 +234,15 @@ const processBookingRequest = async (req, res) => {
 };
 
 export { bookingPage, processBookingRequest };
+
+export async function getMyBookings(req, res) {
+  try {
+    const email = req.user.email.toLowerCase();
+    const bookings = await getBookingsByPassengerEmail(email);
+
+    return res.status(200).json(bookings);
+  } catch (error) {
+    console.error('Failed to fetch user bookings:', error);
+    return res.status(500).json({ message: 'Failed to fetch your bookings' });
+  }
+}

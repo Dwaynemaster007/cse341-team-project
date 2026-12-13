@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { trainsApi } from './trains.js';
 
+
 import {
     getAllStations,
     getStationById,
@@ -16,6 +17,7 @@ import {
 import {
     getAllBookings as bookingsApi,
     getBookingById,
+    getMyBookings,
     updateBooking,
     deleteBooking,
     listBookingSchedules
@@ -579,6 +581,55 @@ router.delete('/api/trips/:id', requireApiRole('admin'), deleteTrip);
 // ===== FS2: Schedules API =====
 
 // ===== FS3: Bookings API =====
+// ===== FS2: User Dashboard API =====
+// ===== FS2: User Dashboard API =====
+
+/**
+ * @openapi
+ * /api/my-bookings:
+ *   get:
+ *     summary: Get bookings belonging to the logged-in user
+ *     description: Returns bookings where at least one passenger has the logged-in user's email address.
+ *     tags:
+ *       - User Dashboard
+ *     responses:
+ *       200:
+ *         description: User bookings returned successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 type: object
+ *                 properties:
+ *                   id:
+ *                     type: string
+ *                   createdAt:
+ *                     type: string
+ *                   scheduleId:
+ *                     type: string
+ *                   tripId:
+ *                     type: string
+ *                   ticketClass:
+ *                     type: string
+ *                   selectedDay:
+ *                     type: string
+ *                   passengers:
+ *                     type: array
+ *                     items:
+ *                       type: object
+ *       401:
+ *         description: User is not authenticated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Message'
+ *             example:
+ *               message: Authentication required
+ *       500:
+ *         $ref: '#/components/responses/ServerError'
+ */
+router.get('/api/my-bookings', requireApiLogin, getMyBookings);
 
 /**
  * @openapi
